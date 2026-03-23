@@ -7,6 +7,7 @@ import 'providers/huggingface_provider.dart';
 import 'providers/openrouter_provider.dart';
 import 'providers/local_provider.dart';
 import 'providers/free_provider.dart';
+import 'providers/video_provider.dart';
 
 typedef ModeChangeCallback = void Function(AIMode from, AIMode to, String reason);
 
@@ -21,6 +22,7 @@ class ModelRouter {
   final _openRouter = OpenRouterProvider();
   final _local = LocalProvider();
   final _free = FreeProvider();
+  final _video = VideoProvider();
 
   AIMode lastUsedMode = AIMode.offline;
   ModeChangeCallback? onModeChange;
@@ -54,11 +56,11 @@ class ModelRouter {
     }
   }
 
-  Future<Uint8List> generateVideo({required String prompt, String modelId = 'ali-vilab/modelscope-damo-text-to-video-synthesis'}) async {
+  Future<Uint8List> generateVideo({required String prompt}) async {
     try {
-      return await _hf.generateVideo(prompt: prompt, modelId: modelId);
+      return await _video.generateVideo(prompt: prompt);
     } catch (e) {
-      throw Exception('Video generation failed: ${e.toString().replaceFirst("Exception: ", "")}\n\nGet a free API key at huggingface.co/settings/tokens and add it in Settings.');
+      throw Exception(e.toString().replaceFirst('Exception: ', ''));
     }
   }
 

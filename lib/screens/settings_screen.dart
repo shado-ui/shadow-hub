@@ -17,9 +17,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _hfCtrl = TextEditingController();
   final _localModelCtrl = TextEditingController();
   final _customHexCtrl = TextEditingController();
+  final _veoCtrl = TextEditingController();
   bool _obscureGemini = true;
   bool _obscureOR = true;
   bool _obscureHF = true;
+  bool _obscureVeo = true;
 
   @override
   void initState() {
@@ -33,6 +35,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final hf = await _db.getSetting('hf_key');
     final local = await _db.getSetting('local_gguf_path');
     final hex = await _db.getSetting('custom_theme_hex');
+    final veo = await _db.getSetting('veo_key');
     if (mounted) {
       setState(() {
         _geminiCtrl.text = gemini ?? '';
@@ -40,6 +43,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _hfCtrl.text = hf ?? '';
         _localModelCtrl.text = local ?? '';
         _customHexCtrl.text = hex ?? '';
+        _veoCtrl.text = veo ?? '';
       });
     }
   }
@@ -64,6 +68,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _geminiCtrl.dispose();
     _openRouterCtrl.dispose();
     _hfCtrl.dispose();
+    _veoCtrl.dispose();
     _localModelCtrl.dispose();
     _customHexCtrl.dispose();
     super.dispose();
@@ -170,6 +175,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onToggle: () => setState(() => _obscureHF = !_obscureHF),
                 onSave: () => _saveSetting('hf_key', _hfCtrl.text.trim()),
               ),
+              Divider(color: AppTheme.border, height: 1, indent: 16, endIndent: 16),
+              _buildKeyField(
+                label: 'Veo Video API Key (veo3api.com)',
+                controller: _veoCtrl,
+                icon: Icons.movie_creation_outlined,
+                obscure: _obscureVeo,
+                onToggle: () => setState(() => _obscureVeo = !_obscureVeo),
+                onSave: () => _saveSetting('veo_key', _veoCtrl.text.trim()),
+              ),
             ],
           ),
           _buildCard(
@@ -203,7 +217,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               ListTile(
                 leading: Icon(Icons.code, color: AppTheme.textSecondary, size: 22),
-                title: Text('Powered by Gemini, OpenRouter, HuggingFace & llama.cpp',
+                title: Text('Powered by Gemini, OpenRouter, HuggingFace, Veo & llama.cpp',
                     style: TextStyle(color: AppTheme.textSecondary, fontSize: 13)),
               ),
             ],
