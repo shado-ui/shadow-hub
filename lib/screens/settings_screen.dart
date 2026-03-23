@@ -177,7 +177,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               Divider(color: AppTheme.border, height: 1, indent: 16, endIndent: 16),
               _buildKeyField(
-                label: 'Veo Video API Key (veo3api.com)',
+                label: 'Video API Key (modelslab.com)',
                 controller: _veoCtrl,
                 icon: Icons.movie_creation_outlined,
                 obscure: _obscureVeo,

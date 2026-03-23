@@ -84,7 +84,7 @@ class _VideoScreenState extends State<VideoScreen> {
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Video generation uses Veo 3.1 API. Sign up free at veo3api.com, get your API key, and add it in Settings.',
+                    'Video generation uses ModelsLab API. Sign up free at modelslab.com, get your API key, and add it in Settings.',
                     style: TextStyle(color: AppTheme.textSecondary, fontSize: 12, height: 1.4),
                   ),
                 ),

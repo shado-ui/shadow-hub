@@ -4,87 +4,98 @@ import 'package:http/http.dart' as http;
 import '../../services/database_service.dart';
 
 class VideoProvider {
-  Future<String> _getVeoKey() async {
+  Future<String> _getKey() async {
     var dbKey = await DatabaseService().getSetting('veo_key');
     if (dbKey != null && dbKey.trim().isNotEmpty) return dbKey.trim();
-    throw Exception('Veo API key missing. Sign up free at veo3api.com and add the key in Settings.');
+    throw Exception('Video API key missing. Sign up free at modelslab.com and add your API key in Settings.');
   }
 
   Future<Uint8List> generateVideo({required String prompt, int duration = 5}) async {
-    final apiKey = await _getVeoKey();
+    final apiKey = await _getKey();
 
-    // Step 1: Submit video generation job
+    // ModelsLab text-to-video API
     final submitRes = await http.post(
-      Uri.parse('https://api.veo3api.com/v1/videos'),
-      headers: {
-        'Authorization': 'Bearer $apiKey',
-        'Content-Type': 'application/json',
-      },
+      Uri.parse('https://modelslab.com/api/v6/video/text2video'),
+      headers: {'Content-Type': 'application/json'},
       body: jsonEncode({
-        'model': 'veo-3.1',
+        'key': apiKey,
+        'model_id': 'cogvideox',
         'prompt': prompt,
-        'output_format': 'mp4',
-        'duration': duration,
+        'negative_prompt': 'low quality, blurry',
+        'height': 480,
+        'width': 640,
+        'num_frames': 16,
+        'num_inference_steps': 20,
+        'guidance_scale': 7,
       }),
     ).timeout(Duration(seconds: 30));
 
-    if (submitRes.statusCode == 401) {
-      throw Exception('Invalid Veo API key. Check your key in Settings.');
-    }
-    if (submitRes.statusCode == 402) {
-      throw Exception('Veo free credits exhausted. Check your dashboard at veo3api.com.');
-    }
-    if (submitRes.statusCode != 200 && submitRes.statusCode != 201 && submitRes.statusCode != 202) {
-      throw Exception('Veo API Error ${submitRes.statusCode}: ${submitRes.body.length > 200 ? submitRes.body.substring(0, 200) : submitRes.body}');
+    if (submitRes.statusCode != 200) {
+      throw Exception('Video API Error ${submitRes.statusCode}');
     }
 
-    final jobData = jsonDecode(submitRes.body);
+    final data = jsonDecode(submitRes.body);
 
-    // If response contains video data directly (synchronous)
-    if (jobData['url'] != null) {
-      return await _downloadVideo(jobData['url']);
-    }
-    if (jobData['video_url'] != null) {
-      return await _downloadVideo(jobData['video_url']);
-    }
-    if (jobData['output'] != null && jobData['output']['url'] != null) {
-      return await _downloadVideo(jobData['output']['url']);
-    }
-
-    // Async: poll for completion
-    final jobId = jobData['id'] ?? jobData['job_id'] ?? jobData['task_id'];
-    if (jobId == null) {
-      throw Exception('Veo API returned unexpected response: ${submitRes.body.length > 300 ? submitRes.body.substring(0, 300) : submitRes.body}');
-    }
-
-    // Step 2: Poll for result (up to 2 minutes)
-    for (int i = 0; i < 24; i++) {
-      await Future.delayed(Duration(seconds: 5));
-
-      final pollRes = await http.get(
-        Uri.parse('https://api.veo3api.com/v1/videos/$jobId'),
-        headers: {'Authorization': 'Bearer $apiKey'},
-      ).timeout(Duration(seconds: 15));
-
-      if (pollRes.statusCode != 200) continue;
-
-      final pollData = jsonDecode(pollRes.body);
-      final status = (pollData['status'] ?? '').toString().toLowerCase();
-
-      if (status == 'failed' || status == 'error') {
-        throw Exception('Video generation failed: ${pollData['error'] ?? 'Unknown error'}');
+    if (data['status'] == 'error') {
+      final msg = data['message'] ?? 'Unknown error';
+      if (msg.toString().contains('Invalid API')) {
+        throw Exception('Invalid API key. Get a free key at modelslab.com/dashboard/api-keys');
       }
+      throw Exception(msg);
+    }
 
-      if (status == 'completed' || status == 'succeeded' || status == 'done') {
-        final url = pollData['url'] ?? pollData['video_url'] ?? pollData['output']?['url'] ?? pollData['result']?['url'];
-        if (url != null) {
-          return await _downloadVideo(url);
+    // Direct output URL
+    if (data['output'] != null) {
+      final output = data['output'];
+      if (output is String) return await _downloadVideo(output);
+      if (output is List && output.isNotEmpty) return await _downloadVideo(output[0]);
+    }
+    if (data['future_links'] != null && data['future_links'] is List && (data['future_links'] as List).isNotEmpty) {
+      return await _downloadVideo(data['future_links'][0]);
+    }
+
+    // Async: poll with fetch_id
+    final fetchUrl = data['fetch_result'] ?? data['fetch_url'];
+    final eta = (data['eta'] ?? 30) as num;
+
+    if (fetchUrl != null) {
+      // Wait for estimated time first
+      await Future.delayed(Duration(seconds: eta.toInt().clamp(5, 30)));
+
+      for (int i = 0; i < 24; i++) {
+        final pollRes = await http.post(
+          Uri.parse(fetchUrl.toString()),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'key': apiKey}),
+        ).timeout(Duration(seconds: 15));
+
+        if (pollRes.statusCode != 200) {
+          await Future.delayed(Duration(seconds: 5));
+          continue;
         }
-        throw Exception('Video completed but no download URL found');
+
+        final pollData = jsonDecode(pollRes.body);
+        final status = (pollData['status'] ?? '').toString().toLowerCase();
+
+        if (status == 'error' || status == 'failed') {
+          throw Exception('Video generation failed: ${pollData['message'] ?? 'Unknown'}');
+        }
+
+        if (status == 'success') {
+          final out = pollData['output'];
+          if (out is String) return await _downloadVideo(out);
+          if (out is List && out.isNotEmpty) return await _downloadVideo(out[0]);
+          throw Exception('Video done but no URL in response');
+        }
+
+        // Still processing
+        await Future.delayed(Duration(seconds: 5));
       }
+
+      throw Exception('Video generation timed out. Try again later.');
     }
 
-    throw Exception('Video generation timed out after 2 minutes. Try again or check veo3api.com dashboard.');
+    throw Exception('Unexpected API response. Check your key at modelslab.com/dashboard');
   }
 
   Future<Uint8List> _downloadVideo(String url) async {
