@@ -6,18 +6,20 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'ai_provider.dart';
 
 class HuggingFaceProvider implements AIProvider {
+  static const _defaultToken = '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';
+
   Future<String> _getToken() async {
     var dbKey = await DatabaseService().getSetting('hf_key');
     var envKey = dotenv.isInitialized ? dotenv.env['HF_API_KEY'] : null;
     
-    String t = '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';
-    if (dbKey != null && dbKey.trim().isNotEmpty) {
-      t = dbKey.trim();
-    } else if (envKey != null && envKey.trim().isNotEmpty) {
-      t = envKey.trim();
+    // Only use user-provided key if it looks like a valid HF token
+    if (dbKey != null && dbKey.trim().startsWith('hf_') && dbKey.trim().length > 10) {
+      return dbKey.trim();
     }
-    if (t.isEmpty) throw Exception('Hugging Face API Key missing in Settings');
-    return t;
+    if (envKey != null && envKey.trim().startsWith('hf_') && envKey.trim().length > 10) {
+      return envKey.trim();
+    }
+    return _defaultToken;
   }
 
   @override
