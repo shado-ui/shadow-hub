@@ -99,23 +99,12 @@ class FreeProvider implements AIProvider {
 
   @override
   Future<Uint8List> generateImage({required String prompt, required String modelId}) async {
-    final url = Uri.parse('https://image.pollinations.ai/prompt/${Uri.encodeComponent(prompt)}?nologo=true&width=1024&height=1024&seed=-1');
-    final res = await http.get(url).timeout(Duration(seconds: 60));
-
-    if (res.statusCode != 200) throw Exception('Free Image API Error: ${res.statusCode}');
-    if (res.bodyBytes.length < 1000) throw Exception('Image generation returned empty result');
-    return res.bodyBytes;
+    throw Exception('Image generation requires a HuggingFace API key. Get one free at huggingface.co/settings/tokens and add it in Settings.');
   }
 
   @override
   Future<Uint8List> generateVideo({required String prompt, required String modelId}) async {
-    // Pollinations free video via wan-fast model (5s, 480p, no key needed)
-    final url = Uri.parse('https://image.pollinations.ai/prompt/${Uri.encodeComponent(prompt)}?model=wan-fast&duration=5&nologo=true&seed=-1');
-    final res = await http.get(url).timeout(Duration(seconds: 120));
-
-    if (res.statusCode != 200) throw Exception('Free Video API Error: ${res.statusCode}');
-    if (res.bodyBytes.length < 5000) throw Exception('Video generation returned empty result');
-    return res.bodyBytes;
+    throw Exception('Video generation requires a HuggingFace API key. Get one free at huggingface.co/settings/tokens and add it in Settings.');
   }
 }
 

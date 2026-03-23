@@ -10,7 +10,7 @@ class HuggingFaceProvider implements AIProvider {
     var dbKey = await DatabaseService().getSetting('hf_key');
     var envKey = dotenv.isInitialized ? dotenv.env['HF_API_KEY'] : null;
     
-    String t = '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';
+    String t = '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';
     if (dbKey != null && dbKey.trim().isNotEmpty) {
       t = dbKey.trim();
     } else if (envKey != null && envKey.trim().isNotEmpty) {
@@ -23,7 +23,7 @@ class HuggingFaceProvider implements AIProvider {
   @override
   Future<String> generateText({required String prompt, required List<Map<String, String>> history, required String modelId}) async {
     final token = await _getToken();
-    final url = 'https://api-inference.huggingface.co/models/$modelId/v1/chat/completions';
+    final url = 'https://router.huggingface.co/hf-inference/models/$modelId/v1/chat/completions';
     
     final messages = [
       ...history.map((m) => {'role': m['role'], 'content': m['content']}),
@@ -38,7 +38,7 @@ class HuggingFaceProvider implements AIProvider {
 
     // Fallback if model doesn't support chat completions endpoint
     if (res.statusCode == 404 || res.statusCode == 400) {
-      final fallbackUrl = 'https://api-inference.huggingface.co/models/$modelId';
+      final fallbackUrl = 'https://router.huggingface.co/hf-inference/models/$modelId';
       final stringPrompt = messages.map((m) => "${m['role']}: ${m['content']}").join('\n');
       res = await http.post(
         Uri.parse(fallbackUrl),
@@ -58,7 +58,7 @@ class HuggingFaceProvider implements AIProvider {
   @override
   Future<Uint8List> generateImage({required String prompt, required String modelId}) async {
     final token = await _getToken();
-    final url = 'https://api-inference.huggingface.co/models/$modelId';
+    final url = 'https://router.huggingface.co/hf-inference/models/$modelId';
 
     final res = await http.post(
       Uri.parse(url),
@@ -75,7 +75,7 @@ class HuggingFaceProvider implements AIProvider {
   @override
   Future<Uint8List> generateVideo({required String prompt, required String modelId}) async {
     final token = await _getToken();
-    final url = 'https://api-inference.huggingface.co/models/$modelId';
+    final url = 'https://router.huggingface.co/hf-inference/models/$modelId';
 
     final res = await http.post(
       Uri.parse(url),

@@ -45,23 +45,20 @@ class ModelRouter {
     }
   }
 
-  Future<Uint8List> generateImage({required String prompt, String modelId = 'stabilityai/stable-diffusion-xl-base-1.0'}) async {
-    // Pollinations is free and keyless — use it first
+  Future<Uint8List> generateImage({required String prompt, String modelId = 'black-forest-labs/FLUX.1-schnell'}) async {
     try {
-      return await _free.generateImage(prompt: prompt, modelId: modelId);
-    } catch (_) {
-      // Fallback to HuggingFace if user has a key configured
       return await _hf.generateImage(prompt: prompt, modelId: modelId);
+    } catch (e) {
+      // Show helpful error about getting a free HF key
+      throw Exception('Image generation failed: ${e.toString().replaceFirst("Exception: ", "")}\n\nGet a free API key at huggingface.co/settings/tokens and add it in Settings.');
     }
   }
 
   Future<Uint8List> generateVideo({required String prompt, String modelId = 'ali-vilab/modelscope-damo-text-to-video-synthesis'}) async {
-    // Try Pollinations video first (free, no key)
     try {
-      return await _free.generateVideo(prompt: prompt, modelId: modelId);
-    } catch (_) {
-      // Fallback to HuggingFace
       return await _hf.generateVideo(prompt: prompt, modelId: modelId);
+    } catch (e) {
+      throw Exception('Video generation failed: ${e.toString().replaceFirst("Exception: ", "")}\n\nGet a free API key at huggingface.co/settings/tokens and add it in Settings.');
     }
   }
 
