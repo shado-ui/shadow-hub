@@ -1,0 +1,69 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:http/http.dart' as http;
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import '../../services/database_service.dart';
+import 'ai_provider.dart';
+
+class GeminiProvider implements AIProvider {
+  @override
+  Future<String> generateText({required String prompt, required List<Map<String, String>> history, required String modelId}) async {
+    var dbKey = await DatabaseService().getSetting('api_key');
+    var envKey = dotenv.isInitialized ? dotenv.env['GEMINI_API_KEY'] : null;
+    
+    String apiKey = 'AIzaSyAUvUBUMtW400qhndInY4f9xgiK7zJgWnU';
+    if (dbKey != null && dbKey.trim().isNotEmpty && dbKey.trim() != 'YOUR_GEMINI_API_KEY') {
+      apiKey = dbKey.trim();
+    } else if (envKey != null && envKey.trim().isNotEmpty && envKey.trim() != 'YOUR_GEMINI_API_KEY') {
+      apiKey = envKey.trim();
+    }
+
+    if (apiKey.isEmpty) throw Exception('Gemini API key missing in Settings');
+
+    String target = modelId == 'auto' ? 'gemini-2.0-flash' : modelId;
+    if (target == 'gemini-1.5-flash') target = 'gemini-2.0-flash';
+    if (target.contains('gemini') && !target.contains('-')) target = 'gemini-2.0-flash';
+
+    final url = 'https://generativelanguage.googleapis.com/v1beta/models/$target:generateContent?key=$apiKey';
+    
+    final contents = [
+      {'role': 'user', 'parts': [{'text': 'You are a helpful AI.'}]},
+      {'role': 'model', 'parts': [{'text': 'Understood.'}]},
+      ...history.map((m) => {
+        'role': m['role'] == 'assistant' ? 'model' : 'user',
+        'parts': [{'text': m['content']}]
+      }),
+      {'role': 'user', 'parts': [{'text': prompt}]},
+    ];
+
+    final res = await http.post(
+      Uri.parse(url),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'contents': contents}),
+    ).timeout(Duration(seconds: 20));
+
+    if (res.statusCode != 200) {
+      String detail = '';
+      try {
+        final errData = jsonDecode(res.body);
+        detail = errData['error']?['message'] ?? res.body.substring(0, 200);
+      } catch (_) {
+        detail = res.body.length > 200 ? res.body.substring(0, 200) : res.body;
+      }
+      throw Exception('Gemini ${res.statusCode}: $detail');
+    }
+    
+    final data = jsonDecode(res.body);
+    if (data['candidates'] == null || (data['candidates'] as List).isEmpty) {
+      throw Exception('Gemini returned empty response');
+    }
+    return data['candidates'][0]['content']['parts'][0]['text'] as String;
+  }
+
+  @override
+  Future<Uint8List> generateImage({required String prompt, required String modelId}) async => throw UnimplementedError();
+
+  @override
+  Future<Uint8List> generateVideo({required String prompt, required String modelId}) async => throw UnimplementedError();
+}
+
