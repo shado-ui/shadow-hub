@@ -84,7 +84,7 @@ class _VideoScreenState extends State<VideoScreen> {
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Video generation uses HuggingFace models. Results may take 30-60s. A HuggingFace API key is required in Settings.',
+                    'Video generation uses Pollinations AI (free, no key needed). Results may take 30-120s depending on server load.',
                     style: TextStyle(color: AppTheme.textSecondary, fontSize: 12, height: 1.4),
                   ),
                 ),
