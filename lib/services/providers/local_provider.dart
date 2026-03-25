@@ -14,7 +14,6 @@ class LocalProvider implements AIProvider {
 
   @override
   Future<String> generateText({required String prompt, required List<Map<String, String>> history, required String modelId}) async {
-    // Support offline:/path/to/model.gguf from picker, or fall back to DB setting
     String? customPath;
     if (modelId.startsWith('offline:')) {
       customPath = modelId.replaceFirst('offline:', '');
@@ -24,7 +23,6 @@ class LocalProvider implements AIProvider {
       throw Exception('No local model loaded. Download one from the Models tab and set it as active!');
     }
     
-    // Automatically load the model if not loaded
     await loadModel(customPath);
     
     if (_loadedModelPath == null) throw Exception('Failed to initialize local model. Please verify the file path.');
