@@ -13,10 +13,6 @@ workflows:
           echo "GEMINI_API_KEY=AIzaSyAqtY22pwafDSjXJwUigfGlFlUrJUJjDhs" > .env
           echo "OPENROUTER_API_KEY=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" >> .env
           echo "HF_API_KEY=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" >> .env
-      - name: Build llama.cpp for iOS
-        script: |
-          chmod +x ios/setup_llama.sh
-          bash ios/setup_llama.sh
       - name: Get Flutter packages
         script: flutter pub get
       - name: Install CocoaPods
@@ -24,22 +20,11 @@ workflows:
           cd ios
           pod install --repo-update
       - name: Build unsigned iOS app
-        script: |
-          xcodebuild -workspace ios/Runner.xcworkspace \
-            -scheme Runner \
-            -configuration Release \
-            -sdk iphoneos \
-            -destination generic/platform=iOS \
-            -archivePath build/ios/Runner.xcarchive \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            DEVELOPMENT_TEAM="" \
-            archive
+        script: flutter build ios --release --no-codesign
       - name: Create IPA from app bundle
         script: |
           mkdir -p build/ios/ipa/Payload
-          cp -r build/ios/Runner.xcarchive/Products/Applications/Runner.app build/ios/ipa/Payload/
+          cp -r build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
           cd build/ios/ipa
           zip -r ShadowHub.ipa Payload
           echo "ShadowHub.ipa created successfully"
