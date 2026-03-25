@@ -250,7 +250,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ## 📧 Contact
 
-Project Link: [https://github.com/yourusername/ai_hub](https://github.com/yourusername/ai_hub)
+wasshadow.lordshadow@gmail.com
 
 ---
 
