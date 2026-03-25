@@ -21,6 +21,7 @@ jobs:
 
       - name: Build llama.cpp for iOS
         run: |
+          sed -i '' 's/\r$//' ios/setup_llama.sh
           chmod +x ios/setup_llama.sh
           bash ios/setup_llama.sh
 
