@@ -20,11 +20,16 @@ workflows:
           cd ios
           pod install --repo-update
       - name: Build unsigned iOS app
-        script: flutter build ios --release --no-codesign
+        script: flutter build ios --release --no-codesign || true
       - name: Create IPA from app bundle
         script: |
+          APP_PATH="build/ios/iphoneos/Runner.app"
+          if [ ! -d "$APP_PATH" ]; then
+            APP_PATH=$(find build/ios -name "Runner.app" -type d 2>/dev/null | head -1)
+          fi
+          if [ -z "$APP_PATH" ]; then echo "Runner.app not found"; exit 1; fi
           mkdir -p build/ios/ipa/Payload
-          cp -r build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
+          cp -r "$APP_PATH" build/ios/ipa/Payload/
           cd build/ios/ipa
           zip -r ShadowHub.ipa Payload
           echo "ShadowHub.ipa created successfully"

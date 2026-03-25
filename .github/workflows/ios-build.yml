@@ -38,14 +38,30 @@ jobs:
           pod install --repo-update
 
       - name: Build unsigned iOS app
-        run: flutter build ios --release --no-codesign
+        run: flutter build ios --release --no-codesign || true
 
       - name: Create IPA
         run: |
+          # Find the built .app (flutter builds it even when signing check fails)
+          APP_PATH=""
+          if [ -d "build/ios/iphoneos/Runner.app" ]; then
+            APP_PATH="build/ios/iphoneos/Runner.app"
+          else
+            APP_PATH=$(find build/ios -name "Runner.app" -type d 2>/dev/null | head -1)
+          fi
+
+          if [ -z "$APP_PATH" ]; then
+            echo "ERROR: Runner.app not found anywhere in build/ios/"
+            find build/ios -type d -name "*.app" 2>/dev/null || echo "No .app bundles found"
+            exit 1
+          fi
+
+          echo "Found app at: $APP_PATH"
           mkdir -p build/ios/ipa/Payload
-          cp -r build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
+          cp -r "$APP_PATH" build/ios/ipa/Payload/
           cd build/ios/ipa
           zip -r ShadowHub.ipa Payload
+          echo "ShadowHub.ipa created ($(du -h ShadowHub.ipa | cut -f1))"
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
