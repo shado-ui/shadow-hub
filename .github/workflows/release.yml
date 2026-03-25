@@ -1,99 +1,16 @@
-name: Release All Platforms
+name: Release iOS
 
 on:
   workflow_dispatch:
-    inputs:
-      version:
-        description: 'Release version (e.g. 1.0.0)'
-        required: true
-        default: '1.0.0'
   push:
     tags:
       - 'v*'
 
+permissions:
+  contents: write
+
 jobs:
-  # ── Windows Build ──────────────────────────────────
-  build-windows:
-    runs-on: windows-latest
-    timeout-minutes: 30
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.24.0'
-          channel: stable
-          cache: true
-
-      - name: Create .env file
-        run: |
-          "GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}" | Out-File -Encoding utf8 .env
-          "OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }}" | Out-File -Encoding utf8 -Append .env
-          "HF_API_KEY=${{ secrets.HF_API_KEY }}" | Out-File -Encoding utf8 -Append .env
-
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Build Windows
-        run: flutter build windows --release
-
-      - name: Package Windows
-        run: |
-          Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath ShadowHub-Windows.zip
-
-      - name: Upload Windows artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ShadowHub-Windows
-          path: ShadowHub-Windows.zip
-
-  # ── Android Build ──────────────────────────────────
-  build-android:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.24.0'
-          channel: stable
-          cache: true
-
-      - name: Create .env file
-        run: |
-          echo "GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}" > .env
-          echo "OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }}" >> .env
-          echo "HF_API_KEY=${{ secrets.HF_API_KEY }}" >> .env
-
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Build APK
-        run: flutter build apk --release
-
-      - name: Rename APK
-        run: cp build/app/outputs/flutter-apk/app-release.apk ShadowHub-Android.apk
-
-      - name: Upload Android artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ShadowHub-Android
-          path: ShadowHub-Android.apk
-
-  # ── iOS Lite Build (from stable-backup, no offline) ─
+  # ── iOS Lite (from stable-backup, proven working) ──
   build-ios-lite:
     runs-on: macos-latest
     timeout-minutes: 30
@@ -136,23 +53,19 @@ jobs:
           else
             APP_PATH=$(find build/ios -name "Runner.app" -type d 2>/dev/null | head -1)
           fi
-          if [ -z "$APP_PATH" ]; then
-            echo "ERROR: Runner.app not found"
-            exit 1
-          fi
-          mkdir -p build/ios/ipa/Payload
-          cp -r "$APP_PATH" build/ios/ipa/Payload/
-          cd build/ios/ipa
-          zip -r ../../../ShadowHub-iOS-Lite.ipa Payload
+          if [ -z "$APP_PATH" ]; then echo "Runner.app not found"; exit 1; fi
+          mkdir -p Payload
+          cp -r "$APP_PATH" Payload/
+          zip -r ShadowHub-iOS-Lite.ipa Payload
 
-      - name: Upload iOS Lite artifact
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: ShadowHub-iOS-Lite
           path: ShadowHub-iOS-Lite.ipa
 
-  # ── iOS Full Build (with offline models) ────────────
-  build-ios:
+  # ── iOS Full (with llama.cpp offline models) ───────
+  build-ios-full:
     runs-on: macos-latest
     timeout-minutes: 60
 
@@ -198,77 +111,52 @@ jobs:
           else
             APP_PATH=$(find build/ios -name "Runner.app" -type d 2>/dev/null | head -1)
           fi
-          if [ -z "$APP_PATH" ]; then
-            echo "ERROR: Runner.app not found"
-            find build/ios -type d -name "*.app" 2>/dev/null || echo "No .app bundles found"
-            exit 1
-          fi
-          echo "Found app at: $APP_PATH"
-          mkdir -p build/ios/ipa/Payload
-          cp -r "$APP_PATH" build/ios/ipa/Payload/
-          cd build/ios/ipa
-          zip -r ../../../ShadowHub-iOS.ipa Payload
+          if [ -z "$APP_PATH" ]; then echo "Runner.app not found"; exit 1; fi
+          mkdir -p Payload
+          cp -r "$APP_PATH" Payload/
+          zip -r ShadowHub-iOS-Full.ipa Payload
 
-      - name: Upload iOS artifact
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ShadowHub-iOS
-          path: ShadowHub-iOS.ipa
+          name: ShadowHub-iOS-Full
+          path: ShadowHub-iOS-Full.ipa
 
-  # ── Create GitHub Release ──────────────────────────
+  # ── Create Release with both IPAs ──────────────────
   release:
-    needs: [build-windows, build-android, build-ios, build-ios-lite]
+    needs: [build-ios-lite, build-ios-full]
+    if: always() && needs.build-ios-lite.result == 'success'
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
 
     steps:
-      - name: Download all artifacts
+      - name: Download artifacts
         uses: actions/download-artifact@v4
         with:
           path: artifacts
 
-      - name: List artifacts
+      - name: List files
         run: find artifacts -type f
-
-      - name: Determine version
-        id: version
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            echo "tag=v${{ github.event.inputs.version }}" >> $GITHUB_OUTPUT
-            echo "name=ShadowHub v${{ github.event.inputs.version }}" >> $GITHUB_OUTPUT
-          else
-            echo "tag=${{ github.ref_name }}" >> $GITHUB_OUTPUT
-            echo "name=ShadowHub ${{ github.ref_name }}" >> $GITHUB_OUTPUT
-          fi
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.version.outputs.tag }}
-          name: ${{ steps.version.outputs.name }}
+          tag_name: v1.0.0-ios
+          name: ShadowHub iOS
           body: |
-            ## Downloads
+            ## iOS Downloads
 
-            | Platform | File | Install |
-            |----------|------|---------|
-            | **Windows** | `ShadowHub-Windows.zip` | Extract and run `ai_hub.exe` |
-            | **Android** | `ShadowHub-Android.apk` | Install APK (enable unknown sources) |
-            | **iOS/iPad (Full)** | `ShadowHub-iOS.ipa` | With offline models - sideload via AltStore/Sideloadly/TrollStore |
-            | **iOS/iPad (Lite)** | `ShadowHub-iOS-Lite.ipa` | Online only, smaller - sideload via AltStore/Sideloadly/TrollStore |
+            | Build | File | Description |
+            |-------|------|-------------|
+            | **iOS Lite** | `ShadowHub-iOS-Lite.ipa` | Online AI only, smaller, guaranteed working |
+            | **iOS Full** | `ShadowHub-iOS-Full.ipa` | Includes offline model support (llama.cpp) |
 
-            ### Features
-            - 🤖 Multiple AI providers (Gemini, OpenRouter, HuggingFace)
-            - 📱 Offline model support (Full build: download GGUF models, run locally)
-            - 🖼️ Image generation & vision analysis
-            - 📄 PDF & document reading
-            - 💬 Chat history & multiple conversations
-
-            > **iOS Full vs Lite:** The Full build includes llama.cpp for running AI models offline on-device. The Lite build is online-only but smaller and faster to install.
+            ### Install via sideloading
+            - **AltStore** — free, refreshes every 7 days
+            - **Sideloadly** — free, drag & drop IPA
+            - **TrollStore** — permanent install (jailbreak)
           draft: false
           prerelease: false
+          make_latest: false
           files: |
-            artifacts/ShadowHub-Windows/ShadowHub-Windows.zip
-            artifacts/ShadowHub-Android/ShadowHub-Android.apk
-            artifacts/ShadowHub-iOS/ShadowHub-iOS.ipa
             artifacts/ShadowHub-iOS-Lite/ShadowHub-iOS-Lite.ipa
+            artifacts/ShadowHub-iOS-Full/ShadowHub-iOS-Full.ipa
