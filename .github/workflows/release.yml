@@ -24,19 +24,31 @@ jobs:
       - name: Fix signing config for CI (ad-hoc)
         run: |
           cd ios
-          # Use ad-hoc signing in xcconfig (dash = ad-hoc, no cert needed)
-          cat > Flutter/Release.xcconfig << 'EOF'
+          cat > Flutter/Release.xcconfig << 'XCEOF'
           #include "Generated.xcconfig"
           CODE_SIGNING_ALLOWED=YES
           CODE_SIGNING_REQUIRED=NO
           CODE_SIGN_IDENTITY=-
           CODE_SIGN_ENTITLEMENTS=
-          DEVELOPMENT_TEAM=
-          EOF
-
-          # Also fix project.pbxproj
+          DEVELOPMENT_TEAM=CI
+          XCEOF
+          cat > Flutter/Debug.xcconfig << 'XCEOF'
+          #include "Generated.xcconfig"
+          CODE_SIGNING_ALLOWED=YES
+          CODE_SIGNING_REQUIRED=NO
+          CODE_SIGN_IDENTITY=-
+          CODE_SIGN_ENTITLEMENTS=
+          DEVELOPMENT_TEAM=CI
+          XCEOF
           sed -i '' 's/CODE_SIGNING_ALLOWED = NO/CODE_SIGNING_ALLOWED = YES/g' Runner.xcodeproj/project.pbxproj
           sed -i '' 's/CODE_SIGN_IDENTITY = ""/CODE_SIGN_IDENTITY = "-"/g' Runner.xcodeproj/project.pbxproj
+          sed -i '' 's/CODE_SIGN_IDENTITY = "-"/CODE_SIGN_IDENTITY = "-"/g' Runner.xcodeproj/project.pbxproj
+          sed -i '' 's/DEVELOPMENT_TEAM = ""/DEVELOPMENT_TEAM = CI/g' Runner.xcodeproj/project.pbxproj
+          sed -i '' 's/DEVELOPMENT_TEAM = ;/DEVELOPMENT_TEAM = CI;/g' Runner.xcodeproj/project.pbxproj
+          echo "=== Release.xcconfig ==="
+          cat Flutter/Release.xcconfig
+          echo "=== Signing settings in pbxproj ==="
+          grep -n "CODE_SIGN\|DEVELOPMENT_TEAM\|SIGNING" Runner.xcodeproj/project.pbxproj | head -20
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -59,53 +71,42 @@ jobs:
           cd ios
           pod install --repo-update
 
-      - name: Build iOS app
+      - name: Build iOS app (ad-hoc signed)
         run: |
-          echo "=== Starting Flutter iOS build ==="
+          echo "=== Building iOS release (ad-hoc, no cert needed) ==="
           flutter build ios --release --no-codesign || true
-          echo "=== Build step finished ==="
+          echo "=== Flutter build exit code: $? ==="
+          echo "=== Listing build output ==="
+          find build/ios -name "Runner.app" -type d 2>/dev/null
+          find build/ios -path "*/Runner.app/Runner" -type f 2>/dev/null
 
-      - name: Find and validate binary
+      - name: Package IPA
         run: |
-          echo "=== Searching for Runner binary ==="
-          find build/ios -name "Runner" -not -name "*.d" -not -name "*.o" -type f 2>/dev/null || echo "No Runner binary found"
-          echo "=== Searching for .app bundles ==="
-          find build/ios -name "Runner.app" -type d 2>/dev/null || echo "No .app found"
-
-          # Try multiple known locations
           RUNNER_BIN=""
           for loc in \
             "build/ios/iphoneos/Runner.app/Runner" \
             "build/ios/Release-iphoneos/Runner.app/Runner"; do
-            if [ -f "$loc" ]; then
-              RUNNER_BIN="$loc"
-              break
-            fi
+            if [ -f "$loc" ]; then RUNNER_BIN="$loc"; break; fi
           done
-
-          # Fallback: search recursively
           if [ -z "$RUNNER_BIN" ]; then
             RUNNER_BIN=$(find build/ios -path "*/Runner.app/Runner" -type f 2>/dev/null | head -1)
           fi
-
           if [ -z "$RUNNER_BIN" ]; then
-            echo "ERROR: Runner binary not found anywhere in build/ios"
-            echo "=== All files in build/ios ==="
+            echo "ERROR: Runner binary not found"
             find build/ios -type f -name "Runner*" 2>/dev/null | head -20
+            echo "=== All dirs ==="
+            find build/ios -type d 2>/dev/null | head -30
             exit 1
           fi
-
-          echo "Found Runner at: $RUNNER_BIN"
+          echo "Found: $RUNNER_BIN"
           file "$RUNNER_BIN"
           lipo -info "$RUNNER_BIN" 2>&1 || true
           ls -lh "$RUNNER_BIN"
-
           APP_DIR=$(dirname "$RUNNER_BIN")
-          echo "=== Packaging IPA from $APP_DIR ==="
           mkdir -p Payload
           cp -r "$APP_DIR" Payload/
           zip -r ShadowHub-iOS-Lite.ipa Payload
-          echo "IPA size: $(du -h ShadowHub-iOS-Lite.ipa | cut -f1)"
+          echo "IPA: $(du -h ShadowHub-iOS-Lite.ipa | cut -f1)"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -128,6 +129,34 @@ jobs:
           chmod +x ios/setup_llama.sh
           bash ios/setup_llama.sh
 
+      - name: Fix signing config for CI (ad-hoc)
+        run: |
+          cd ios
+          cat > Flutter/Release.xcconfig << 'XCEOF'
+          #include "Generated.xcconfig"
+          CODE_SIGNING_ALLOWED=YES
+          CODE_SIGNING_REQUIRED=NO
+          CODE_SIGN_IDENTITY=-
+          CODE_SIGN_ENTITLEMENTS=
+          DEVELOPMENT_TEAM=CI
+          XCEOF
+          cat > Flutter/Debug.xcconfig << 'XCEOF'
+          #include "Generated.xcconfig"
+          CODE_SIGNING_ALLOWED=YES
+          CODE_SIGNING_REQUIRED=NO
+          CODE_SIGN_IDENTITY=-
+          CODE_SIGN_ENTITLEMENTS=
+          DEVELOPMENT_TEAM=CI
+          XCEOF
+          sed -i '' 's/CODE_SIGNING_ALLOWED = NO/CODE_SIGNING_ALLOWED = YES/g' Runner.xcodeproj/project.pbxproj
+          sed -i '' 's/CODE_SIGNING_ALLOWED = YES/CODE_SIGNING_ALLOWED = YES/g' Runner.xcodeproj/project.pbxproj
+          sed -i '' 's/CODE_SIGN_IDENTITY = "[^"]*"/CODE_SIGN_IDENTITY = "-"/g' Runner.xcodeproj/project.pbxproj
+          sed -i '' 's/DEVELOPMENT_TEAM = [^;]*/DEVELOPMENT_TEAM = CI/g' Runner.xcodeproj/project.pbxproj
+          echo "=== Release.xcconfig ==="
+          cat Flutter/Release.xcconfig
+          echo "=== Signing settings in pbxproj ==="
+          grep -n "CODE_SIGN\|DEVELOPMENT_TEAM\|SIGNING" Runner.xcodeproj/project.pbxproj | head -20
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -149,49 +178,42 @@ jobs:
           cd ios
           pod install --repo-update
 
-      - name: Build iOS app
+      - name: Build iOS app (ad-hoc signed)
         run: |
-          echo "=== Starting Flutter iOS build ==="
+          echo "=== Building iOS release (ad-hoc, no cert needed) ==="
           flutter build ios --release --no-codesign || true
-          echo "=== Build step finished ==="
+          echo "=== Flutter build exit code: $? ==="
+          echo "=== Listing build output ==="
+          find build/ios -name "Runner.app" -type d 2>/dev/null
+          find build/ios -path "*/Runner.app/Runner" -type f 2>/dev/null
 
-      - name: Find and validate binary
+      - name: Package IPA
         run: |
-          echo "=== Searching for Runner binary ==="
-          find build/ios -name "Runner" -not -name "*.d" -not -name "*.o" -type f 2>/dev/null || echo "No Runner binary found"
-          echo "=== Searching for .app bundles ==="
-          find build/ios -name "Runner.app" -type d 2>/dev/null || echo "No .app found"
-
           RUNNER_BIN=""
           for loc in \
             "build/ios/iphoneos/Runner.app/Runner" \
             "build/ios/Release-iphoneos/Runner.app/Runner"; do
-            if [ -f "$loc" ]; then
-              RUNNER_BIN="$loc"
-              break
-            fi
+            if [ -f "$loc" ]; then RUNNER_BIN="$loc"; break; fi
           done
-
           if [ -z "$RUNNER_BIN" ]; then
             RUNNER_BIN=$(find build/ios -path "*/Runner.app/Runner" -type f 2>/dev/null | head -1)
           fi
-
           if [ -z "$RUNNER_BIN" ]; then
-            echo "ERROR: Runner binary not found anywhere in build/ios"
+            echo "ERROR: Runner binary not found"
             find build/ios -type f -name "Runner*" 2>/dev/null | head -20
+            echo "=== All dirs ==="
+            find build/ios -type d 2>/dev/null | head -30
             exit 1
           fi
-
-          echo "Found Runner at: $RUNNER_BIN"
+          echo "Found: $RUNNER_BIN"
           file "$RUNNER_BIN"
           lipo -info "$RUNNER_BIN" 2>&1 || true
           ls -lh "$RUNNER_BIN"
-
           APP_DIR=$(dirname "$RUNNER_BIN")
           mkdir -p Payload
           cp -r "$APP_DIR" Payload/
           zip -r ShadowHub-iOS-Full.ipa Payload
-          echo "IPA size: $(du -h ShadowHub-iOS-Full.ipa | cut -f1)"
+          echo "IPA: $(du -h ShadowHub-iOS-Full.ipa | cut -f1)"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

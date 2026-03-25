@@ -22,6 +22,33 @@ jobs:
           chmod +x ios/setup_llama.sh
           bash ios/setup_llama.sh
 
+      - name: Fix signing config for CI (ad-hoc)
+        run: |
+          cd ios
+          cat > Flutter/Release.xcconfig << 'XCEOF'
+          #include "Generated.xcconfig"
+          CODE_SIGNING_ALLOWED=YES
+          CODE_SIGNING_REQUIRED=NO
+          CODE_SIGN_IDENTITY=-
+          CODE_SIGN_ENTITLEMENTS=
+          DEVELOPMENT_TEAM=CI
+          XCEOF
+          cat > Flutter/Debug.xcconfig << 'XCEOF'
+          #include "Generated.xcconfig"
+          CODE_SIGNING_ALLOWED=YES
+          CODE_SIGNING_REQUIRED=NO
+          CODE_SIGN_IDENTITY=-
+          CODE_SIGN_ENTITLEMENTS=
+          DEVELOPMENT_TEAM=CI
+          XCEOF
+          sed -i '' 's/CODE_SIGNING_ALLOWED = NO/CODE_SIGNING_ALLOWED = YES/g' Runner.xcodeproj/project.pbxproj
+          sed -i '' 's/CODE_SIGNING_ALLOWED = YES/CODE_SIGNING_ALLOWED = YES/g' Runner.xcodeproj/project.pbxproj
+          sed -i '' 's/CODE_SIGN_IDENTITY = "[^"]*"/CODE_SIGN_IDENTITY = "-"/g' Runner.xcodeproj/project.pbxproj
+          sed -i '' 's/DEVELOPMENT_TEAM = [^;]*/DEVELOPMENT_TEAM = CI/g' Runner.xcodeproj/project.pbxproj
+          echo "=== Signing config ==="
+          cat Flutter/Release.xcconfig
+          grep -n "CODE_SIGN\|DEVELOPMENT_TEAM\|SIGNING" Runner.xcodeproj/project.pbxproj | head -20
+
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
