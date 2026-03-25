@@ -1,22 +1,28 @@
 workflows:
   ios-build:
-    name: iOS Build
-    max_build_duration: 30
+    name: iOS Build (Unsigned + Offline Models)
+    max_build_duration: 45
     instance_type: mac_mini_m2
     environment:
       flutter: stable
       xcode: latest
+      cocoapods: default
     scripts:
       - name: Create .env file
         script: |
-          echo "GEMINI_API_KEY=YOUR_GEMINI_API_KEY" > .env
-          echo "OPENROUTER_API_KEY=YOUR_OPENROUTER_API_KEY" >> .env
+          echo "GEMINI_API_KEY=AIzaSyAqtY22pwafDSjXJwUigfGlFlUrJUJjDhs" > .env
+          echo "OPENROUTER_API_KEY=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" >> .env
+          echo "HF_API_KEY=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" >> .env
+      - name: Build llama.cpp for iOS
+        script: |
+          chmod +x ios/setup_llama.sh
+          bash ios/setup_llama.sh
       - name: Get Flutter packages
         script: flutter pub get
       - name: Install CocoaPods
         script: |
           cd ios
-          pod install
+          pod install --repo-update
       - name: Build unsigned iOS app
         script: |
           flutter build ios --release --no-codesign
@@ -26,5 +32,14 @@ workflows:
           cp -r build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
           cd build/ios/ipa
           zip -r ShadowHub.ipa Payload
+          echo "✅ ShadowHub.ipa created successfully"
+          ls -lh ShadowHub.ipa
     artifacts:
       - build/ios/ipa/ShadowHub.ipa
+    publishing:
+      email:
+        recipients:
+          - shadow@shadowhub.app
+        notify:
+          success: true
+          failure: true

@@ -2,8 +2,11 @@ import 'dart:typed_data';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:uuid/uuid.dart';
 import '../theme/app_theme.dart';
 import '../services/model_router.dart';
+import '../services/database_service.dart';
+import '../models/app_state.dart';
 
 class ImageScreen extends StatefulWidget {
   const ImageScreen({super.key});
@@ -15,6 +18,8 @@ class ImageScreen extends StatefulWidget {
 class _ImageScreenState extends State<ImageScreen> {
   final _controller = TextEditingController();
   final _router = ModelRouter();
+  final _db = DatabaseService();
+  final _uuid = const Uuid();
   final List<_GeneratedImage> _images = [];
   bool _isGenerating = false;
   String? _error;
@@ -48,6 +53,8 @@ class _ImageScreenState extends State<ImageScreen> {
           _images.insert(0, _GeneratedImage(prompt: prompt, style: _selectedStyle, bytes: bytes));
           _isGenerating = false;
         });
+        // Create a new chat with this image
+        await _createChatWithImage(prompt, bytes);
       }
     } catch (e) {
       if (mounted) {
@@ -81,6 +88,49 @@ class _ImageScreenState extends State<ImageScreen> {
           SnackBar(content: Text('Save failed: $e'), backgroundColor: Colors.red),
         );
       }
+    }
+  }
+
+  Future<void> _createChatWithImage(String prompt, Uint8List bytes) async {
+    try {
+      // Save image to disk
+      final dir = await getApplicationDocumentsDirectory();
+      final fileName = 'ai_image_${DateTime.now().millisecondsSinceEpoch}.png';
+      final file = File('${dir.path}/$fileName');
+      await file.writeAsBytes(bytes);
+
+      // Create new chat project
+      final newId = _uuid.v4();
+      final title = prompt.length > 40 ? '🎨 ${prompt.substring(0, 37)}...' : '🎨 $prompt';
+      await _db.createProject(newId, title);
+
+      // Insert user message (the prompt)
+      await _db.insertMessage({
+        'id': _uuid.v4(),
+        'project_id': newId,
+        'content': 'Generate image: $prompt ($_selectedStyle style)',
+        'role': 'user',
+        'mode': 'online',
+        'timestamp': DateTime.now().millisecondsSinceEpoch,
+      });
+
+      // Insert assistant message with image path
+      await _db.insertMessage({
+        'id': _uuid.v4(),
+        'project_id': newId,
+        'content': '![Generated Image](${file.path})',
+        'role': 'assistant',
+        'mode': 'online',
+        'timestamp': DateTime.now().millisecondsSinceEpoch + 1,
+        'model_used': 'image-gen',
+      });
+
+      // Navigate to the new chat
+      AppState().activeProjectId.value = newId;
+      AppState().currentTab.value = 0;
+      AppState().refreshProjects();
+    } catch (_) {
+      // Silently fail — image is still shown in the grid
     }
   }
 
@@ -271,21 +321,44 @@ class _ImageScreenState extends State<ImageScreen> {
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppTheme.border),
+          border: Border.all(color: AppTheme.accent.withOpacity(0.3), width: 2),
           image: DecorationImage(
             image: MemoryImage(img.bytes),
             fit: BoxFit.cover,
           ),
+          boxShadow: [
+            BoxShadow(
+              color: AppTheme.accent.withOpacity(0.15),
+              blurRadius: 12,
+              offset: Offset(0, 4),
+            ),
+            BoxShadow(
+              color: Colors.black.withOpacity(0.1),
+              blurRadius: 8,
+              offset: Offset(0, 2),
+            ),
+          ],
         ),
         child: Align(
           alignment: Alignment.bottomRight,
           child: Padding(
             padding: EdgeInsets.all(6),
             child: Container(
-              padding: EdgeInsets.all(4),
+              padding: EdgeInsets.all(6),
               decoration: BoxDecoration(
-                color: Colors.black54,
-                borderRadius: BorderRadius.circular(6),
+                gradient: LinearGradient(
+                  colors: [AppTheme.accent.withOpacity(0.9), AppTheme.accent.withOpacity(0.7)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(8),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black26,
+                    blurRadius: 4,
+                    offset: Offset(0, 2),
+                  ),
+                ],
               ),
               child: Icon(Icons.open_in_full, color: Colors.white, size: 14),
             ),

@@ -45,12 +45,26 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>UISupportsDocumentBrowser</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
-	<key>CFBundleDisplayName</key>
-	<string>Shadow Hub</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Shadow Hub needs camera access to take photos for AI analysis</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Shadow Hub needs photo library access to select images for AI analysis</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Shadow Hub needs to save AI-generated images to your photo library</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Shadow Hub needs microphone access for voice input</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Shadow Hub uses speech recognition for voice-to-text input</string>
+	<key>UIFileSharingEnabled</key>
+	<true/>
 </dict>
 </plist>

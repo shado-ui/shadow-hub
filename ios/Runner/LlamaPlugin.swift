@@ -2,8 +2,8 @@ import Flutter
 import UIKit
 
 // MARK: - LlamaPlugin
-// Bridges Flutter MethodChannel → llama.cpp C API via a thin ObjC-Swift wrapper.
-// llama.cpp must be added as a Swift Package or via CocoaPods (see Podfile).
+// Bridges Flutter MethodChannel → llama.cpp C API for offline model inference on iOS.
+// llama.cpp is built as a static library via ios/setup_llama.sh and linked at compile time.
 
 @objc class LlamaPlugin: NSObject, FlutterPlugin {
 
@@ -69,7 +69,6 @@ import UIKit
 
         case "getFreeMemoryMB":
             let free = ProcessInfo.processInfo.physicalMemory / 1024 / 1024
-            // Approximate: report half as "usable free" (conservative)
             result(Int(free / 2))
 
         default:
@@ -80,11 +79,10 @@ import UIKit
     // MARK: - llama.cpp wrappers
 
     private func loadModel(path: String, nThreads: Int32, nCtx: UInt32) throws {
-        // Free existing
         unload()
 
         var mparams = llama_model_default_params()
-        mparams.n_gpu_layers = 0 // CPU only on most iOS devices
+        mparams.n_gpu_layers = 0 // CPU only on iOS
 
         guard let m = llama_load_model_from_file(path, mparams) else {
             throw NSError(domain: "LlamaPlugin", code: 1,
@@ -125,7 +123,7 @@ import UIKit
         guard llama_decode(ctx, batch) == 0 else { return "[Error: decode failed]" }
 
         // Sampler chain
-        var sparams = llama_sampler_chain_default_params()
+        let sparams = llama_sampler_chain_default_params()
         let sampler = llama_sampler_chain_init(sparams)
         llama_sampler_chain_add(sampler, llama_sampler_init_temp(temperature))
         llama_sampler_chain_add(sampler, llama_sampler_init_dist(UInt32(LLAMA_DEFAULT_SEED)))

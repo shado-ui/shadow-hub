@@ -22,6 +22,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final _db = DatabaseService();
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   List<Map<String, dynamic>> _projects = [];
+  Map<String, int> _messageCounts = {};
   final String _searchQuery = '';
 
   @override
@@ -70,7 +71,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _loadProjects() async {
     final projects = await _db.getProjects();
-    if (mounted) setState(() => _projects = projects);
+    final counts = <String, int>{};
+    for (final p in projects) {
+      final id = p['id'] as String;
+      counts[id] = await _db.getMessageCount(id);
+    }
+    if (mounted) {
+      setState(() {
+        _projects = projects;
+        _messageCounts = counts;
+      });
+    }
   }
 
   Future<void> _createNewChat() async {
@@ -133,9 +144,16 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // ============ SIDEBAR ============
   Widget _buildSidebar() {
-    final filteredProjects = _searchQuery.isEmpty
+    final activeId = AppState().activeProjectId.value;
+    final allProjects = _searchQuery.isEmpty
         ? _projects
         : _projects.where((p) => (p['title'] ?? '').toString().toLowerCase().contains(_searchQuery.toLowerCase())).toList();
+    // Hide empty chats unless they are the currently active chat
+    final filteredProjects = allProjects.where((p) {
+      final id = p['id'] as String;
+      final count = _messageCounts[id] ?? 0;
+      return count > 0 || id == activeId;
+    }).toList();
 
     return Container(
       color: AppTheme.sidebar,
@@ -195,7 +213,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
 
-            // Chat list
+            // Chat list (hide empty chats unless active)
             Expanded(
               child: filteredProjects.isEmpty
                   ? Padding(
@@ -227,10 +245,19 @@ class _HomeScreenState extends State<HomeScreen> {
                             borderRadius: BorderRadius.circular(10),
                             child: InkWell(
                               borderRadius: BorderRadius.circular(10),
-                              onTap: () {
+                              onTap: () async {
+                                final oldId = AppState().activeProjectId.value;
                                 AppState().activeProjectId.value = p['id'];
                                 AppState().currentTab.value = 0;
                                 if (_isMobile) Navigator.of(context).pop();
+                                // Clean up the old chat if it was empty
+                                if (oldId != p['id'] && oldId != 'default') {
+                                  final count = await _db.getMessageCount(oldId);
+                                  if (count == 0) {
+                                    await _db.deleteProject(oldId);
+                                    _loadProjects();
+                                  }
+                                }
                               },
                               onLongPress: () => _showDeleteDialog(p['id'], p['title'] ?? 'Chat'),
                               child: Padding(

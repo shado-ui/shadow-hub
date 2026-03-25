@@ -54,6 +54,7 @@ class _ChatInputState extends State<ChatInput> {
               color: AppTheme.surface,
               borderRadius: BorderRadius.circular(24),
               border: Border.all(color: AppTheme.border.withOpacity(0.5)),
+              boxShadow: AppTheme.cardShadow,
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -138,23 +139,36 @@ class _ChatInputState extends State<ChatInput> {
                             ),
                           ],
                           // Send button
-                          Material(
-                            color: hasText && widget.enabled
-                                ? AppTheme.accent
-                                : AppTheme.surfaceAlt,
-                            borderRadius: BorderRadius.circular(20),
-                            child: InkWell(
+                          Container(
+                            decoration: BoxDecoration(
+                              gradient: hasText && widget.enabled
+                                  ? AppTheme.getAccentGradient()
+                                  : null,
+                              color: hasText && widget.enabled ? null : AppTheme.surfaceAlt,
                               borderRadius: BorderRadius.circular(20),
-                              onTap: hasText && widget.enabled ? _handleSend : null,
-                              child: SizedBox(
-                                width: 34,
-                                height: 34,
-                                child: Icon(
-                                  Icons.arrow_upward_rounded,
-                                  size: 18,
-                                  color: hasText && widget.enabled
-                                      ? Colors.white
-                                      : AppTheme.textSecondary.withOpacity(0.4),
+                              boxShadow: hasText && widget.enabled ? [
+                                BoxShadow(
+                                  color: AppTheme.accent.withOpacity(0.3),
+                                  blurRadius: 8,
+                                  offset: Offset(0, 2),
+                                ),
+                              ] : null,
+                            ),
+                            child: Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(20),
+                                onTap: hasText && widget.enabled ? _handleSend : null,
+                                child: SizedBox(
+                                  width: 34,
+                                  height: 34,
+                                  child: Icon(
+                                    Icons.arrow_upward_rounded,
+                                    size: 18,
+                                    color: hasText && widget.enabled
+                                        ? Colors.white
+                                        : AppTheme.textSecondary.withOpacity(0.4),
+                                  ),
                                 ),
                               ),
                             ),

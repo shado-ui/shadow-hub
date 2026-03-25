@@ -7,16 +7,19 @@ import 'ai_provider.dart';
 
 class HuggingFaceProvider implements AIProvider {
   static const _defaultToken = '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';
+  static const _expiredTokens = ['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'];
 
   Future<String> _getToken() async {
     var dbKey = await DatabaseService().getSetting('hf_key');
     var envKey = dotenv.isInitialized ? dotenv.env['HF_API_KEY'] : null;
     
-    // Only use user-provided key if it looks like a valid HF token
-    if (dbKey != null && dbKey.trim().startsWith('hf_') && dbKey.trim().length > 10) {
+    // Use DB key only if it's a valid NEW token (not the old expired one)
+    if (dbKey != null && dbKey.trim().startsWith('hf_') && dbKey.trim().length > 10
+        && !_expiredTokens.contains(dbKey.trim()) && dbKey.trim() != _defaultToken) {
       return dbKey.trim();
     }
-    if (envKey != null && envKey.trim().startsWith('hf_') && envKey.trim().length > 10) {
+    if (envKey != null && envKey.trim().startsWith('hf_') && envKey.trim().length > 10
+        && !_expiredTokens.contains(envKey.trim())) {
       return envKey.trim();
     }
     return _defaultToken;
@@ -57,20 +60,127 @@ class HuggingFaceProvider implements AIProvider {
     return data['choices'][0]['message']['content'] as String;
   }
 
+  // Freepik API key
+  static const _freepikKey = 'FPSXe3287b8161c948f03a1f2851c7871a9e';
+  // OpenAI-compatible key
+  static const _openaiKey = 'sk-YqthtnnArX4g24A0TbSr31qt5wcPUAZizn3FpEQiDIBEYPMN';
+
   @override
   Future<Uint8List> generateImage({required String prompt, required String modelId}) async {
-    final token = await _getToken();
-    final url = 'https://router.huggingface.co/hf-inference/models/$modelId';
+    final errors = <String>[];
 
+    // 1. Try Freepik API first (fast, high quality)
+    try {
+      return await _tryFreepikImage(prompt);
+    } catch (e) {
+      errors.add('Freepik: ${e.toString().replaceFirst("Exception: ", "")}');
+    }
+
+    // 2. Try OpenAI-compatible endpoint
+    try {
+      return await _tryOpenAIImage(prompt);
+    } catch (e) {
+      errors.add('OpenAI: ${e.toString().replaceFirst("Exception: ", "")}');
+    }
+
+    // 3. Fall back to HuggingFace SDXL-Turbo
+    try {
+      return await _tryHuggingFaceImage(prompt);
+    } catch (e) {
+      errors.add('HuggingFace: ${e.toString().replaceFirst("Exception: ", "")}');
+    }
+
+    throw Exception('All image providers failed:\n${errors.join('\n')}');
+  }
+
+  Future<Uint8List> _tryFreepikImage(String prompt) async {
     final res = await http.post(
-      Uri.parse(url),
-      headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json'},
-      body: jsonEncode({'inputs': prompt}),
+      Uri.parse('https://api.freepik.com/v1/ai/text-to-image'),
+      headers: {
+        'Content-Type': 'application/json',
+        'x-freepik-api-key': _freepikKey,
+      },
+      body: jsonEncode({
+        'prompt': prompt,
+        'num_images': 1,
+        'image': {'size': 'square_1_1'},
+        'guidance_scale': 1.5,
+        'filter_nsfw': false,
+      }),
+    ).timeout(Duration(seconds: 30));
+
+    if (res.statusCode != 200) {
+      throw Exception('Freepik ${res.statusCode}: ${res.body.length > 200 ? res.body.substring(0, 200) : res.body}');
+    }
+
+    final data = jsonDecode(res.body);
+    final b64 = data['data']?[0]?['base64'];
+    if (b64 is String && b64.isNotEmpty) {
+      return base64Decode(b64);
+    }
+    throw Exception('No image data in Freepik response');
+  }
+
+  Future<Uint8List> _tryOpenAIImage(String prompt) async {
+    final res = await http.post(
+      Uri.parse('https://api.openai.com/v1/images/generations'),
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $_openaiKey',
+      },
+      body: jsonEncode({
+        'model': 'dall-e-2',
+        'prompt': prompt,
+        'n': 1,
+        'size': '512x512',
+        'response_format': 'b64_json',
+      }),
     ).timeout(Duration(seconds: 45));
 
-    if (res.statusCode == 503) throw Exception('SDXL Model is loading, please wait 30s');
-    if (res.statusCode != 200) throw Exception('SDXL Error ${res.statusCode}');
+    if (res.statusCode != 200) {
+      throw Exception('OpenAI ${res.statusCode}: ${res.body.length > 200 ? res.body.substring(0, 200) : res.body}');
+    }
 
+    final data = jsonDecode(res.body);
+    final b64 = data['data']?[0]?['b64_json'];
+    if (b64 is String && b64.isNotEmpty) {
+      return base64Decode(b64);
+    }
+    throw Exception('No image data in OpenAI response');
+  }
+
+  Future<Uint8List> _tryHuggingFaceImage(String prompt) async {
+    final token = await _getToken();
+    final models = [
+      'https://api-inference.huggingface.co/models/stabilityai/sdxl-turbo',
+      'https://api-inference.huggingface.co/models/stabilityai/stable-diffusion-xl-base-1.0',
+    ];
+
+    late http.Response res;
+    for (final url in models) {
+      res = await http.post(
+        Uri.parse(url),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({
+          'inputs': prompt,
+          'parameters': {
+            'num_inference_steps': url.contains('turbo') ? 4 : 20,
+          }
+        }),
+      ).timeout(Duration(seconds: 60));
+      if (res.statusCode == 200 && res.bodyBytes.length > 1000) break;
+      if (res.statusCode != 503) break;
+    }
+
+    if (res.statusCode != 200) {
+      throw Exception('HF ${res.statusCode}: ${res.body.length > 200 ? res.body.substring(0, 200) : res.body}');
+    }
+    if (res.bodyBytes.length < 1000) {
+      throw Exception('Invalid image data from HuggingFace');
+    }
     return res.bodyBytes;
   }
 

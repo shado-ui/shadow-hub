@@ -21,33 +21,60 @@ class FreeProvider implements AIProvider {
 
     final errors = <String>[];
 
-    // 1. OpenRouter free router (VERIFIED WORKING via PowerShell test)
+    // 1. Pollinations POST API (most reliable, no rate limits)
+    try {
+      return await _tryPollinationsPost(messages);
+    } catch (e) {
+      errors.add('Pollinations: ${e.toString().replaceFirst("Exception: ", "")}');
+    }
+
+    // 2. OpenRouter free router
     try {
       return await _tryOpenRouterFree(messages);
     } catch (e) {
       errors.add('OpenRouter: ${e.toString().replaceFirst("Exception: ", "")}');
     }
 
-    // 2. Pollinations simple GET endpoint (VERIFIED WORKING via PowerShell test)
+    // 3. OpenRouter specific free model (bypasses auto-router rate limits)
     try {
-      return await _tryPollinationsGet(prompt);
+      return await _tryOpenRouterSpecificModel(messages);
     } catch (e) {
-      errors.add('Pollinations: ${e.toString().replaceFirst("Exception: ", "")}');
+      errors.add('OpenRouter fallback: ${e.toString().replaceFirst("Exception: ", "")}');
     }
 
     throw Exception('All free providers failed:\n${errors.join('\n')}');
   }
 
-  Future<String> _tryOpenRouterFree(List<Map<String, String>> messages) async {
-    var dbKey = await DatabaseService().getSetting('openrouter_key');
-    var envKey = dotenv.isInitialized ? dotenv.env['OPENROUTER_API_KEY'] : null;
+  Future<String> _tryPollinationsPost(List<Map<String, String>> messages) async {
+    final res = await http.post(
+      Uri.parse('https://text.pollinations.ai/'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'messages': messages,
+        'model': 'openai',
+        'seed': DateTime.now().millisecondsSinceEpoch,
+      }),
+    ).timeout(Duration(seconds: 30));
 
-    String orKey = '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';
-    if (dbKey != null && dbKey.trim().isNotEmpty) {
-      orKey = dbKey.trim();
-    } else if (envKey != null && envKey.trim().isNotEmpty) {
-      orKey = envKey.trim();
+    if (res.statusCode != 200) throw Exception('${res.statusCode}');
+    final body = res.body.trim();
+    if (body.isEmpty || body.startsWith('<!doctype') || body.startsWith('<html')) {
+      throw Exception('Got HTML instead of text');
     }
+    // Try to parse as JSON first (newer API returns JSON)
+    try {
+      final data = jsonDecode(body);
+      if (data is Map && data['choices'] != null) {
+        final content = data['choices'][0]['message']['content'];
+        if (content is String && content.trim().isNotEmpty) return content.trim();
+      }
+    } catch (_) {}
+    // Plain text response
+    return body;
+  }
+
+  Future<String> _tryOpenRouterFree(List<Map<String, String>> messages) async {
+    final orKey = await _getOpenRouterKey();
 
     final res = await http.post(
       Uri.parse('https://openrouter.ai/api/v1/chat/completions'),
@@ -62,7 +89,30 @@ class FreeProvider implements AIProvider {
         'messages': messages,
         'temperature': 0.7,
       }),
-    ).timeout(Duration(seconds: 45));
+    ).timeout(Duration(seconds: 25));
+
+    if (res.statusCode == 429) {
+      // Rate limited — wait briefly and retry once
+      await Future.delayed(Duration(seconds: 2));
+      final retry = await http.post(
+        Uri.parse('https://openrouter.ai/api/v1/chat/completions'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $orKey',
+          'HTTP-Referer': 'https://shadowhub.app',
+          'X-Title': 'Shadow Hub',
+        },
+        body: jsonEncode({
+          'model': 'openrouter/free',
+          'messages': messages,
+          'temperature': 0.7,
+        }),
+      ).timeout(Duration(seconds: 25));
+      if (retry.statusCode == 200) {
+        return _parseOpenRouterResponse(retry.body);
+      }
+      throw Exception('429: Provider returned error (rate limited)');
+    }
 
     if (res.statusCode != 200) {
       String detail = '';
@@ -76,25 +126,61 @@ class FreeProvider implements AIProvider {
       throw Exception('${res.statusCode}: $detail');
     }
 
-    final data = jsonDecode(res.body);
-    final content = data['choices']?[0]?['message']?['content'];
-    if (content is String && content.trim().isNotEmpty) return content.trim();
-    throw Exception('Empty response from OpenRouter');
+    return _parseOpenRouterResponse(res.body);
   }
 
-  Future<String> _tryPollinationsGet(String prompt) async {
-    // Pollinations simple GET endpoint - verified working
-    final encoded = Uri.encodeComponent(prompt);
-    final url = 'https://text.pollinations.ai/$encoded?model=openai&system=You%20are%20Shadow%20Hub%2C%20a%20helpful%20AI%20assistant.%20Be%20concise.';
-    
-    final res = await http.get(Uri.parse(url)).timeout(Duration(seconds: 45));
+  Future<String> _tryOpenRouterSpecificModel(List<Map<String, String>> messages) async {
+    final orKey = await _getOpenRouterKey();
+    // Try a specific free model to bypass the auto-router rate limit
+    final models = [
+      'meta-llama/llama-3.3-70b-instruct:free',
+      'qwen/qwen3-4b:free',
+      'nvidia/nemotron-nano-9b-v2:free',
+    ];
 
-    if (res.statusCode != 200) throw Exception('${res.statusCode}');
-    final body = res.body.trim();
-    if (body.isEmpty || body.startsWith('<!doctype') || body.startsWith('<html')) {
-      throw Exception('Got HTML instead of text');
+    for (final model in models) {
+      try {
+        final res = await http.post(
+          Uri.parse('https://openrouter.ai/api/v1/chat/completions'),
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $orKey',
+            'HTTP-Referer': 'https://shadowhub.app',
+            'X-Title': 'Shadow Hub',
+          },
+          body: jsonEncode({
+            'model': model,
+            'messages': messages,
+            'temperature': 0.7,
+          }),
+        ).timeout(Duration(seconds: 25));
+
+        if (res.statusCode == 200) {
+          return _parseOpenRouterResponse(res.body);
+        }
+      } catch (_) {}
     }
-    return body;
+    throw Exception('All specific models failed');
+  }
+
+  String _parseOpenRouterResponse(String body) {
+    final data = jsonDecode(body);
+    final content = data['choices']?[0]?['message']?['content'];
+    if (content is String && content.trim().isNotEmpty) return content.trim();
+    throw Exception('Empty response');
+  }
+
+  Future<String> _getOpenRouterKey() async {
+    var dbKey = await DatabaseService().getSetting('openrouter_key');
+    var envKey = dotenv.isInitialized ? dotenv.env['OPENROUTER_API_KEY'] : null;
+
+    String orKey = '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';
+    if (dbKey != null && dbKey.trim().isNotEmpty) {
+      orKey = dbKey.trim();
+    } else if (envKey != null && envKey.trim().isNotEmpty) {
+      orKey = envKey.trim();
+    }
+    return orKey;
   }
 
   @override

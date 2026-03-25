@@ -47,12 +47,19 @@ class ModelRouter {
     }
   }
 
+  Future<String> analyzeImage({required String base64Image, required String mimeType, required String userPrompt}) async {
+    try {
+      return await _openRouter.analyzeImage(base64Image: base64Image, mimeType: mimeType, userPrompt: userPrompt);
+    } catch (e) {
+      throw Exception('Image analysis failed: ${e.toString().replaceFirst("Exception: ", "")}');
+    }
+  }
+
   Future<Uint8List> generateImage({required String prompt, String modelId = 'black-forest-labs/FLUX.1-schnell'}) async {
     try {
       return await _hf.generateImage(prompt: prompt, modelId: modelId);
     } catch (e) {
-      // Show helpful error about getting a free HF key
-      throw Exception('Image generation failed: ${e.toString().replaceFirst("Exception: ", "")}\n\nGet a free API key at huggingface.co/settings/tokens and add it in Settings.');
+      throw Exception('Image generation failed: ${e.toString().replaceFirst("Exception: ", "")}');
     }
   }
 

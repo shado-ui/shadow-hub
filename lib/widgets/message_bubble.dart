@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
@@ -21,16 +22,37 @@ class MessageBubble extends StatelessWidget {
 
   static const _modelNames = <String, String>{
     'auto': 'Shadow Hub',
+    // Fast
+    'openrouter:openai/gpt-oss-20b:free': 'GPT-OSS 20B',
+    'openrouter:qwen/qwen3-4b:free': 'Qwen3 4B',
+    'openrouter:arcee-ai/trinity-mini:free': 'Trinity Mini',
+    'openrouter:nvidia/nemotron-nano-9b-v2:free': 'Nemotron Nano 9B',
+    'openrouter:google/gemma-3-4b-it:free': 'Gemma 3 4B',
+    // General
     'openrouter:openrouter/free': 'Auto Router',
     'openrouter:meta-llama/llama-3.3-70b-instruct:free': 'Llama 3.3 70B',
+    'openrouter:meta-llama/llama-4-maverick:free': 'Llama 4 Maverick',
+    'openrouter:meta-llama/llama-4-scout:free': 'Llama 4 Scout',
     'openrouter:mistralai/mistral-small-3.1-24b-instruct:free': 'Mistral 3.1',
+    'openrouter:stepfun/step-3.5-flash:free': 'Step 3.5 Flash',
+    'openrouter:minimax/minimax-m2.5:free': 'MiniMax M2.5',
+    'openrouter:z-ai/glm-4.5-air:free': 'GLM 4.5 Air',
+    'openrouter:google/gemma-3-12b-it:free': 'Gemma 3 12B',
     'openrouter:google/gemma-3-27b-it:free': 'Gemma 3 27B',
+    // Powerful
     'openrouter:openai/gpt-oss-120b:free': 'GPT-OSS 120B',
     'openrouter:nvidia/nemotron-3-super-120b-a12b:free': 'Nemotron 120B',
+    'openrouter:qwen/qwen3-next-80b-a3b-instruct:free': 'Qwen3 Next 80B',
+    'openrouter:arcee-ai/trinity-large-preview:free': 'Trinity Large',
+    'openrouter:deepseek/deepseek-r1:free': 'DeepSeek R1',
+    'openrouter:deepseek/deepseek-chat:free': 'DeepSeek V3',
+    // Coding
     'openrouter:qwen/qwen3-coder:free': 'Qwen3 Coder',
-    'openrouter:qwen/qwen3-4b:free': 'Qwen3 4B',
-    'openrouter:google/gemma-3-4b-it:free': 'Gemma 3 4B',
-    'openrouter:arcee-ai/trinity-mini:free': 'Trinity Mini',
+    'openrouter:qwen/qwen-2.5-coder-7b-instruct:free': 'Qwen 2.5 Coder',
+    // Creative
+    'openrouter:cognitivecomputations/dolphin-mistral-24b-venice-edition:free': 'Venice 24B',
+    // Other
+    'openrouter:nousresearch/deephermes-3-llama-3-8b-preview:free': 'DeepHermes 3',
     'pollinations:openai': 'Pollinations',
   };
 
@@ -49,14 +71,26 @@ class MessageBubble extends StatelessWidget {
     final mid = message.modelId ?? 'auto';
     if (mid == 'auto') return Icons.auto_awesome;
     if (mid.contains('offline')) return Icons.download_done;
+    if (mid.contains('deepseek') && mid.contains('r1')) return Icons.psychology;
+    if (mid.contains('deepseek')) return Icons.explore;
+    if (mid.contains('dolphin') || mid.contains('venice')) return Icons.water;
+    if (mid.contains('deephermes')) return Icons.auto_fix_high;
+    if (mid.contains('llama-4')) return Icons.rocket_launch;
     if (mid.contains('llama')) return Icons.local_fire_department;
     if (mid.contains('mistral')) return Icons.air;
-    if (mid.contains('gemma-3-27b') || mid.contains('gemma-3-12b')) return Icons.diamond_outlined;
-    if (mid.contains('gemma-3-4b')) return Icons.bolt;
+    if (mid.contains('step-3.5') || mid.contains('stepfun')) return Icons.flash_on;
+    if (mid.contains('minimax')) return Icons.star;
+    if (mid.contains('glm')) return Icons.language;
+    if (mid.contains('gemma-3-27b')) return Icons.diamond;
+    if (mid.contains('gemma')) return Icons.auto_awesome;
+    if (mid.contains('gpt-oss-20b')) return Icons.bolt;
     if (mid.contains('gpt-oss')) return Icons.hub;
+    if (mid.contains('nemotron-nano') || mid.contains('nemotron-3-nano')) return Icons.speed;
     if (mid.contains('nemotron')) return Icons.memory;
     if (mid.contains('coder')) return Icons.terminal;
-    if (mid.contains('qwen3-4b')) return Icons.flash_on;
+    if (mid.contains('qwen3-next')) return Icons.rocket_launch;
+    if (mid.contains('qwen3-4b')) return Icons.electric_bolt;
+    if (mid.contains('trinity-large')) return Icons.diamond_outlined;
     if (mid.contains('trinity')) return Icons.change_history;
     if (mid.contains('pollinations')) return Icons.eco;
     if (mid.contains('openrouter/free')) return Icons.shuffle;
@@ -67,15 +101,26 @@ class MessageBubble extends StatelessWidget {
     final mid = message.modelId ?? 'auto';
     if (mid == 'auto') return const Color(0xFF8B5CF6);
     if (mid.contains('offline')) return const Color(0xFF6B7280);
+    if (mid.contains('deepseek') && mid.contains('r1')) return const Color(0xFF0EA5E9);
+    if (mid.contains('deepseek')) return const Color(0xFF0284C7);
+    if (mid.contains('dolphin') || mid.contains('venice')) return const Color(0xFFE11D48);
+    if (mid.contains('deephermes')) return const Color(0xFFA855F7);
+    if (mid.contains('llama-4')) return const Color(0xFF2563EB);
     if (mid.contains('llama')) return const Color(0xFF3B82F6);
     if (mid.contains('mistral')) return const Color(0xFFF97316);
-    if (mid.contains('gemma-3-27b') || mid.contains('gemma-3-12b')) return const Color(0xFF4285F4);
-    if (mid.contains('gemma-3-4b')) return const Color(0xFF34A853);
+    if (mid.contains('step-3.5') || mid.contains('stepfun')) return const Color(0xFF00C9FF);
+    if (mid.contains('minimax')) return const Color(0xFFFF6B35);
+    if (mid.contains('glm')) return const Color(0xFF00B4D8);
+    if (mid.contains('gemma-3-27b')) return const Color(0xFF4285F4);
+    if (mid.contains('gemma')) return const Color(0xFF34A853);
     if (mid.contains('gpt-oss-120b')) return const Color(0xFF10B981);
     if (mid.contains('gpt-oss')) return const Color(0xFF059669);
+    if (mid.contains('nemotron-nano') || mid.contains('nemotron-3-nano')) return const Color(0xFF9ACD32);
     if (mid.contains('nemotron')) return const Color(0xFF76B900);
     if (mid.contains('coder')) return const Color(0xFFEC4899);
+    if (mid.contains('qwen3-next')) return const Color(0xFF7C3AED);
     if (mid.contains('qwen3-4b')) return const Color(0xFF6366F1);
+    if (mid.contains('trinity-large')) return const Color(0xFFDC2626);
     if (mid.contains('trinity')) return const Color(0xFFEF4444);
     if (mid.contains('pollinations')) return const Color(0xFF22C55E);
     if (mid.contains('openrouter/free')) return const Color(0xFF06B6D4);
@@ -102,6 +147,120 @@ class MessageBubble extends StatelessWidget {
 
   void _shareMessage() {
     Share.share(message.content, subject: 'Shadow Hub Response');
+  }
+
+  bool _isImageMessage() {
+    return message.content.startsWith('![') && message.content.contains('](');
+  }
+
+  String? _extractImagePath() {
+    if (!_isImageMessage()) return null;
+    final start = message.content.indexOf('](') + 2;
+    final end = message.content.indexOf(')', start);
+    if (start < 2 || end < 0) return null;
+    return message.content.substring(start, end);
+  }
+
+  Widget _buildMessageContent(bool isUser) {
+    final imagePath = _extractImagePath();
+    final isImage = imagePath != null && File(imagePath).existsSync();
+
+    if (isImage) {
+      // Render image message
+      return Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppTheme.accent.withOpacity(0.3), width: 2),
+          boxShadow: [
+            BoxShadow(
+              color: AppTheme.accent.withOpacity(0.15),
+              blurRadius: 12,
+              offset: Offset(0, 4),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Image.file(
+            File(imagePath),
+            fit: BoxFit.contain,
+            width: double.infinity,
+            errorBuilder: (_, __, ___) => Container(
+              padding: EdgeInsets.all(16),
+              color: AppTheme.surfaceAlt,
+              child: Row(
+                children: [
+                  Icon(Icons.broken_image, color: AppTheme.textSecondary, size: 20),
+                  SizedBox(width: 8),
+                  Text('Image not found', style: TextStyle(color: AppTheme.textSecondary)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // Normal text message
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        gradient: isUser
+            ? LinearGradient(
+                colors: [AppTheme.accent.withOpacity(0.15), AppTheme.accent.withOpacity(0.08)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              )
+            : null,
+        color: isUser ? null : AppTheme.surface,
+        borderRadius: BorderRadius.only(
+          topLeft: Radius.circular(isUser ? 18 : 4),
+          topRight: Radius.circular(isUser ? 4 : 18),
+          bottomLeft: Radius.circular(18),
+          bottomRight: Radius.circular(18),
+        ),
+        border: Border.all(
+          color: isUser ? AppTheme.accent.withOpacity(0.3) : AppTheme.border,
+          width: isUser ? 1.5 : 1,
+        ),
+        boxShadow: isUser
+            ? [
+                BoxShadow(
+                  color: AppTheme.accent.withOpacity(0.1),
+                  blurRadius: 8,
+                  offset: Offset(0, 2),
+                ),
+              ]
+            : AppTheme.cardShadow,
+      ),
+      child: MarkdownBody(
+        data: message.content,
+        selectable: true,
+        styleSheet: MarkdownStyleSheet(
+          p: TextStyle(color: AppTheme.textPrimary, fontSize: 15, height: 1.6),
+          code: TextStyle(
+            backgroundColor: AppTheme.surfaceAlt,
+            fontFamily: 'monospace',
+            fontSize: 13,
+            color: AppTheme.accent,
+          ),
+          codeblockDecoration: BoxDecoration(
+            color: AppTheme.surfaceAlt,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: AppTheme.border),
+          ),
+          codeblockPadding: EdgeInsets.all(12),
+          h1: TextStyle(color: AppTheme.textPrimary, fontSize: 22, fontWeight: FontWeight.bold),
+          h2: TextStyle(color: AppTheme.textPrimary, fontSize: 19, fontWeight: FontWeight.bold),
+          h3: TextStyle(color: AppTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.w600),
+          listBullet: TextStyle(color: AppTheme.textSecondary),
+          blockquoteDecoration: BoxDecoration(
+            border: Border(left: BorderSide(color: AppTheme.accent, width: 3)),
+            color: AppTheme.surfaceAlt,
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -175,48 +334,7 @@ class MessageBubble extends StatelessWidget {
                   ),
                 ],
                 // Message bubble
-                Container(
-                  padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: isUser ? AppTheme.accent.withOpacity(0.1) : AppTheme.surface,
-                    borderRadius: BorderRadius.only(
-                      topLeft: Radius.circular(isUser ? 18 : 4),
-                      topRight: Radius.circular(isUser ? 4 : 18),
-                      bottomLeft: Radius.circular(18),
-                      bottomRight: Radius.circular(18),
-                    ),
-                    border: Border.all(
-                      color: isUser ? AppTheme.accent.withOpacity(0.15) : AppTheme.border,
-                    ),
-                  ),
-                  child: MarkdownBody(
-                    data: message.content,
-                    selectable: true,
-                    styleSheet: MarkdownStyleSheet(
-                      p: TextStyle(color: AppTheme.textPrimary, fontSize: 15, height: 1.6),
-                      code: TextStyle(
-                        backgroundColor: AppTheme.surfaceAlt,
-                        fontFamily: 'monospace',
-                        fontSize: 13,
-                        color: AppTheme.accent,
-                      ),
-                      codeblockDecoration: BoxDecoration(
-                        color: AppTheme.surfaceAlt,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: AppTheme.border),
-                      ),
-                      codeblockPadding: EdgeInsets.all(12),
-                      h1: TextStyle(color: AppTheme.textPrimary, fontSize: 22, fontWeight: FontWeight.bold),
-                      h2: TextStyle(color: AppTheme.textPrimary, fontSize: 19, fontWeight: FontWeight.bold),
-                      h3: TextStyle(color: AppTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.w600),
-                      listBullet: TextStyle(color: AppTheme.textSecondary),
-                      blockquoteDecoration: BoxDecoration(
-                        border: Border(left: BorderSide(color: AppTheme.accent, width: 3)),
-                        color: AppTheme.surfaceAlt,
-                      ),
-                    ),
-                  ),
-                ),
+                _buildMessageContent(isUser),
                 // Action buttons row for AI replies
                 if (!isUser) ...[
                   Padding(

@@ -6,6 +6,8 @@ import '../../services/database_service.dart';
 import 'ai_provider.dart';
 
 class GeminiProvider implements AIProvider {
+  final _client = http.Client();
+
   @override
   Future<String> generateText({required String prompt, required List<Map<String, String>> history, required String modelId}) async {
     var dbKey = await DatabaseService().getSetting('api_key');
@@ -36,7 +38,7 @@ class GeminiProvider implements AIProvider {
       {'role': 'user', 'parts': [{'text': prompt}]},
     ];
 
-    final res = await http.post(
+    final res = await _client.post(
       Uri.parse(url),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'contents': contents}),

@@ -14,11 +14,7 @@ void main() async {
   }
 
   await DatabaseService().database;
-  // Clear any old cached API keys so fresh hardcoded keys are used
   final db = DatabaseService();
-  await db.saveSetting('api_key', '');
-  await db.saveSetting('openrouter_key', '');
-  await db.saveSetting('hf_key', '');
   
   final dbTheme = await db.getSetting('app_theme');
   if (dbTheme != null && AppTheme.availableThemes.contains(dbTheme)) {

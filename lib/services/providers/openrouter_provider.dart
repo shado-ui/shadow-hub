@@ -6,6 +6,8 @@ import 'ai_provider.dart';
 import 'dart:typed_data';
 
 class OpenRouterProvider implements AIProvider {
+  final _client = http.Client();
+
   @override
   Future<String> generateText({required String prompt, required List<Map<String, String>> history, required String modelId}) async {
     var orModel = modelId.replaceFirst('openrouter:', '');
@@ -26,7 +28,7 @@ class OpenRouterProvider implements AIProvider {
     final orContents = history.toList();
     orContents.add({'role': 'user', 'content': prompt});
 
-    final res = await http.post(
+    final res = await _client.post(
       Uri.parse('https://openrouter.ai/api/v1/chat/completions'),
       headers: {
         'Authorization': 'Bearer $orKey',
@@ -39,7 +41,7 @@ class OpenRouterProvider implements AIProvider {
         'messages': orContents,
         'temperature': 0.7,
       }),
-    ).timeout(Duration(seconds: 45));
+    ).timeout(Duration(seconds: 25));
 
     if (res.statusCode != 200) {
       String detail = '';
@@ -66,6 +68,67 @@ class OpenRouterProvider implements AIProvider {
       if (text.isNotEmpty) return text;
     }
     throw Exception('OpenRouter returned empty response');
+  }
+
+  /// Analyze an image using a vision-capable model
+  Future<String> analyzeImage({required String base64Image, required String mimeType, required String userPrompt}) async {
+    var dbKey = await DatabaseService().getSetting('openrouter_key');
+    var envKey = dotenv.isInitialized ? dotenv.env['OPENROUTER_API_KEY'] : null;
+    
+    String orKey = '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';
+    if (dbKey != null && dbKey.trim().isNotEmpty) {
+      orKey = dbKey.trim();
+    } else if (envKey != null && envKey.trim().isNotEmpty) {
+      orKey = envKey.trim();
+    }
+
+    // Vision-capable free models in priority order
+    final visionModels = [
+      'meta-llama/llama-4-maverick:free',
+      'meta-llama/llama-4-scout:free',
+      'google/gemma-3-12b-it:free',
+      'google/gemma-3-4b-it:free',
+    ];
+
+    final dataUrl = 'data:$mimeType;base64,$base64Image';
+    final messages = [
+      {
+        'role': 'user',
+        'content': [
+          {'type': 'text', 'text': userPrompt.isNotEmpty ? userPrompt : 'Describe this image in detail. If it contains text, extract all the text.'},
+          {'type': 'image_url', 'image_url': {'url': dataUrl}},
+        ],
+      },
+    ];
+
+    final errors = <String>[];
+    for (final model in visionModels) {
+      try {
+        final res = await _client.post(
+          Uri.parse('https://openrouter.ai/api/v1/chat/completions'),
+          headers: {
+            'Authorization': 'Bearer $orKey',
+            'Content-Type': 'application/json',
+            'HTTP-Referer': 'https://shadowhub.app',
+            'X-Title': 'Shadow Hub',
+          },
+          body: jsonEncode({
+            'model': model,
+            'messages': messages,
+            'temperature': 0.3,
+          }),
+        ).timeout(Duration(seconds: 30));
+
+        if (res.statusCode == 200) {
+          final data = jsonDecode(res.body);
+          final content = data['choices']?[0]?['message']?['content'];
+          if (content is String && content.trim().isNotEmpty) return content.trim();
+        }
+      } catch (e) {
+        errors.add('$model: ${e.toString().replaceFirst("Exception: ", "")}');
+      }
+    }
+    throw Exception('Vision analysis failed: ${errors.join(', ')}');
   }
 
   @override

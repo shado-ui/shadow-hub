@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
@@ -15,6 +16,7 @@ import '../widgets/status_bar.dart';
 import '../widgets/chat_input.dart';
 import '../widgets/typing_indicator.dart';
 import '../models/app_state.dart';
+import '../services/file_reader_service.dart';
 
 class ChatScreen extends StatefulWidget {
   final String projectId;
@@ -37,6 +39,7 @@ class _ChatScreenState extends State<ChatScreen> {
   String _selectedModelId = 'auto';
   bool _isOnline = false;
   bool _isTyping = false;
+  bool _isLoadingHistory = true;
   String? _errorMessage;
   String _memoryContext = '';
   Map<String, String> _downloadedOfflineModels = {};
@@ -82,6 +85,14 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   @override
+  void didUpdateWidget(ChatScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.projectId != widget.projectId) {
+      _loadHistory();
+    }
+  }
+
+  @override
   void dispose() {
     _tts.stop();
     _scrollController.dispose();
@@ -89,6 +100,8 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _loadHistory() async {
+    if (mounted) setState(() => _isLoadingHistory = true);
+    
     final projects = await _db.getProjects();
     final proj = projects.firstWhere((p) => p['id'] == widget.projectId, orElse: () => {'memory': ''});
     _memoryContext = proj['memory'] ?? '';
@@ -100,12 +113,14 @@ class _ChatScreenState extends State<ChatScreen> {
       role: m['role'] == 'user' ? MessageRole.user : MessageRole.assistant,
       mode: m['mode'] == 'online' ? AIMode.online : (m['mode'] == 'offline' ? AIMode.offline : AIMode.auto),
       timestamp: DateTime.fromMillisecondsSinceEpoch(m['timestamp']),
+      modelId: m['model_used'] as String?,
     )).toList();
 
     if (mounted) {
       setState(() {
         _messages = history;
         _chatRenamed = history.isNotEmpty;
+        _isLoadingHistory = false;
       });
     }
   }
@@ -267,18 +282,31 @@ class _ChatScreenState extends State<ChatScreen> {
     String prompt = text.trim();
     String? attachmentName;
 
-    // Attach file content description
+    // Attach file content — read actual content from PDF, DOCX, XLSX, PPTX, images, text, etc.
+    String? _imageBase64;
+    String? _imageMime;
     if (_pendingFiles.isNotEmpty) {
       final file = _pendingFiles.first;
       attachmentName = file.name;
       final ext = file.extension?.toLowerCase() ?? '';
-      if (['txt', 'md', 'json', 'csv', 'xml', 'yaml', 'log', 'dart', 'py', 'js', 'html', 'css'].contains(ext) && file.path != null) {
+      final isImage = const {'jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp'}.contains(ext);
+      if (isImage && file.path != null) {
+        // Image: encode as base64 for vision model analysis
         try {
-          final content = await File(file.path!).readAsString();
-          final truncated = content.length > 4000 ? '${content.substring(0, 4000)}\n...(truncated)' : content;
-          prompt = 'I have attached a file named "${file.name}":\n\n```\n$truncated\n```\n\n$prompt';
+          final bytes = await File(file.path!).readAsBytes();
+          _imageBase64 = base64Encode(bytes);
+          _imageMime = ext == 'png' ? 'image/png' : ext == 'gif' ? 'image/gif' : ext == 'webp' ? 'image/webp' : 'image/jpeg';
         } catch (_) {
-          prompt = '[Attached file: ${file.name} (${ext.toUpperCase()}, ${(file.size / 1024).toStringAsFixed(1)} KB)]\n\n$prompt';
+          prompt = '[Attached image: ${file.name} — could not read file]\n\n$prompt';
+        }
+      } else if (file.path != null) {
+        // Document: extract text content
+        final content = await FileReaderService.extractText(file.path!, ext);
+        if (content != null && content.isNotEmpty) {
+          final truncated = content.length > 8000 ? '${content.substring(0, 8000)}\n...(truncated, ${content.length} chars total)' : content;
+          prompt = 'I have attached a file named "${file.name}":\n\n```\n$truncated\n```\n\n$prompt';
+        } else {
+          prompt = '[Attached file: ${file.name} (${ext.toUpperCase()}, ${(file.size / 1024).toStringAsFixed(1)} KB) — could not extract text content]\n\n$prompt';
         }
       } else {
         prompt = '[Attached file: ${file.name} (${ext.toUpperCase()}, ${(file.size / 1024).toStringAsFixed(1)} KB)]\n\n$prompt';
@@ -325,31 +353,124 @@ class _ChatScreenState extends State<ChatScreen> {
         'timestamp': userMsg.timestamp.millisecondsSinceEpoch,
       });
 
-      var rawHistory = _messages.where((m) => !m.isLoading).take(_messages.length - 1).toList();
-      var historyMessages = rawHistory.reversed.take(10).toList().reversed.toList();
-      while (historyMessages.isNotEmpty && historyMessages.first.role == MessageRole.assistant) {
-        historyMessages.removeAt(0);
+      // Check if this is an image generation request
+      final lowerPrompt = prompt.toLowerCase();
+      final isImageRequest = lowerPrompt.startsWith('image ');
+
+      if (isImageRequest) {
+        final imagePrompt = prompt.substring(6).trim();
+        await _handleImageGeneration(imagePrompt);
+      } else if (_imageBase64 != null && _imageMime != null) {
+        // Image attached — use vision API to analyze it
+        final response = await _router.analyzeImage(
+          base64Image: _imageBase64!,
+          mimeType: _imageMime!,
+          userPrompt: prompt,
+        );
+
+        final assistantMsg = ChatMessage(
+          id: _uuid.v4(),
+          content: response,
+          role: MessageRole.assistant,
+          mode: AIMode.online,
+          timestamp: DateTime.now(),
+          modelId: _selectedModelId,
+        );
+
+        if (mounted) {
+          setState(() {
+            _messages.add(assistantMsg);
+            _isTyping = false;
+          });
+        }
+
+        await _db.insertMessage({
+          'id': assistantMsg.id,
+          'project_id': widget.projectId,
+          'content': assistantMsg.content,
+          'role': 'assistant',
+          'mode': 'online',
+          'timestamp': assistantMsg.timestamp.millisecondsSinceEpoch,
+          'model_used': _selectedModelId,
+        });
+      } else {
+        var rawHistory = _messages.where((m) => !m.isLoading).take(_messages.length - 1).toList();
+        var historyMessages = rawHistory.reversed.take(10).toList().reversed.toList();
+        while (historyMessages.isNotEmpty && historyMessages.first.role == MessageRole.assistant) {
+          historyMessages.removeAt(0);
+        }
+        final history = historyMessages.map((m) => {'role': m.role.name, 'content': m.content}).toList();
+
+        final contextPrompt = _memoryContext.isNotEmpty
+            ? 'System Memory/Context: $_memoryContext\n\nUser Query: $prompt'
+            : prompt;
+
+        final response = await _router.sendText(
+          prompt: contextPrompt,
+          mode: _computedMode,
+          history: history,
+          modelId: _selectedModelId,
+        );
+
+        final assistantMsg = ChatMessage(
+          id: _uuid.v4(),
+          content: response,
+          role: MessageRole.assistant,
+          mode: _router.lastUsedMode,
+          timestamp: DateTime.now(),
+          modelId: _selectedModelId,
+        );
+
+        if (mounted) {
+          setState(() {
+            _messages.add(assistantMsg);
+            _isTyping = false;
+          });
+        }
+
+        await _db.insertMessage({
+          'id': assistantMsg.id,
+          'project_id': widget.projectId,
+          'content': assistantMsg.content,
+          'role': 'assistant',
+          'mode': _router.lastUsedMode.name,
+          'timestamp': assistantMsg.timestamp.millisecondsSinceEpoch,
+          'model_used': _selectedModelId,
+        });
       }
-      final history = historyMessages.map((m) => {'role': m.role.name, 'content': m.content}).toList();
 
-      final contextPrompt = _memoryContext.isNotEmpty
-          ? 'System Memory/Context: $_memoryContext\n\nUser Query: $prompt'
-          : prompt;
+      // Refresh sidebar so this chat moves to the top
+      AppState().refreshProjects();
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isTyping = false;
+          _errorMessage = e.toString().replaceFirst('Exception: ', '');
+        });
+      }
+    }
 
-      final response = await _router.sendText(
-        prompt: contextPrompt,
-        mode: _computedMode,
-        history: history,
-        modelId: _selectedModelId,
-      );
+    _scrollToBottom();
+  }
+
+  Future<void> _handleImageGeneration(String imagePrompt) async {
+    try {
+      final styledPrompt = '$imagePrompt, high quality, detailed';
+      final bytes = await _router.generateImage(prompt: styledPrompt);
+
+      // Save image to disk
+      final dir = await getApplicationDocumentsDirectory();
+      final fileName = 'ai_image_${DateTime.now().millisecondsSinceEpoch}.png';
+      final file = File('${dir.path}/$fileName');
+      await file.writeAsBytes(bytes);
 
       final assistantMsg = ChatMessage(
         id: _uuid.v4(),
-        content: response,
+        content: '![Generated Image](${file.path})',
         role: MessageRole.assistant,
-        mode: _router.lastUsedMode,
+        mode: AIMode.online,
         timestamp: DateTime.now(),
-        modelId: _selectedModelId,
+        imagePath: file.path,
       );
 
       if (mounted) {
@@ -364,22 +485,18 @@ class _ChatScreenState extends State<ChatScreen> {
         'project_id': widget.projectId,
         'content': assistantMsg.content,
         'role': 'assistant',
-        'mode': _router.lastUsedMode.name,
+        'mode': 'online',
         'timestamp': assistantMsg.timestamp.millisecondsSinceEpoch,
+        'model_used': _selectedModelId,
       });
-
-      // Refresh sidebar so this chat moves to the top
-      AppState().refreshProjects();
     } catch (e) {
       if (mounted) {
         setState(() {
           _isTyping = false;
-          _errorMessage = e.toString().replaceFirst('Exception: ', '');
+          _errorMessage = 'Image generation failed: ${e.toString().replaceFirst("Exception: ", "")}';
         });
       }
     }
-
-    _scrollToBottom();
   }
 
   void _scrollToBottom() {
@@ -430,20 +547,37 @@ class _ChatScreenState extends State<ChatScreen> {
 
   static const _baseModels = <String, String>{
     'auto': 'Shadow Hub (Free)',
+    // --- Fast (small, quick responses) ---
+    'openrouter:openai/gpt-oss-20b:free': 'GPT-OSS 20B Fast (Free)',
+    'openrouter:qwen/qwen3-4b:free': 'Qwen3 4B Fast (Free)',
+    'openrouter:arcee-ai/trinity-mini:free': 'Trinity Mini (Free)',
+    'openrouter:nvidia/nemotron-nano-9b-v2:free': 'Nemotron Nano 9B (Free)',
+    'openrouter:google/gemma-3-4b-it:free': 'Gemma 3 4B (Free)',
     // --- General Purpose ---
     'openrouter:openrouter/free': 'Auto Router (Free)',
     'openrouter:meta-llama/llama-3.3-70b-instruct:free': 'Llama 3.3 70B (Free)',
+    'openrouter:meta-llama/llama-4-maverick:free': 'Llama 4 Maverick (Free)',
+    'openrouter:meta-llama/llama-4-scout:free': 'Llama 4 Scout (Free)',
     'openrouter:mistralai/mistral-small-3.1-24b-instruct:free': 'Mistral Small 3.1 (Free)',
+    'openrouter:stepfun/step-3.5-flash:free': 'Step 3.5 Flash (Free)',
+    'openrouter:minimax/minimax-m2.5:free': 'MiniMax M2.5 (Free)',
+    'openrouter:z-ai/glm-4.5-air:free': 'GLM 4.5 Air (Free)',
+    'openrouter:google/gemma-3-12b-it:free': 'Gemma 3 12B (Free)',
     'openrouter:google/gemma-3-27b-it:free': 'Gemma 3 27B (Free)',
+    // --- Powerful (larger, smarter) ---
     'openrouter:openai/gpt-oss-120b:free': 'GPT-OSS 120B (Free)',
     'openrouter:nvidia/nemotron-3-super-120b-a12b:free': 'Nemotron 120B (Free)',
+    'openrouter:qwen/qwen3-next-80b-a3b-instruct:free': 'Qwen3 Next 80B (Free)',
+    'openrouter:arcee-ai/trinity-large-preview:free': 'Trinity Large (Free)',
+    'openrouter:deepseek/deepseek-r1:free': 'DeepSeek R1 (Free)',
+    'openrouter:deepseek/deepseek-chat:free': 'DeepSeek V3 Chat (Free)',
     // --- Coding ---
-    'openrouter:qwen/qwen3-coder:free': 'Qwen3 Coder (Free)',
-    // --- Compact / Fast ---
-    'openrouter:qwen/qwen3-4b:free': 'Qwen3 4B Fast (Free)',
-    'openrouter:google/gemma-3-4b-it:free': 'Gemma 3 4B Fast (Free)',
-    'openrouter:arcee-ai/trinity-mini:free': 'Trinity Mini (Free)',
-    // --- Pollinations ---
+    'openrouter:qwen/qwen3-coder:free': 'Qwen3 Coder 480B (Free)',
+    'openrouter:qwen/qwen-2.5-coder-7b-instruct:free': 'Qwen 2.5 Coder 7B (Free)',
+    // --- Creative ---
+    'openrouter:cognitivecomputations/dolphin-mistral-24b-venice-edition:free': 'Venice 24B (Free)',
+    // --- Other ---
+    'openrouter:nousresearch/deephermes-3-llama-3-8b-preview:free': 'DeepHermes 3 8B (Free)',
     'pollinations:openai': 'Pollinations Free',
   };
 
@@ -473,14 +607,26 @@ class _ChatScreenState extends State<ChatScreen> {
   IconData _modelIcon(String key) {
     if (key == 'auto') return Icons.auto_awesome;
     if (key.contains('offline')) return Icons.download_done;
+    if (key.contains('deepseek') && key.contains('r1')) return Icons.psychology;
+    if (key.contains('deepseek')) return Icons.explore;
+    if (key.contains('dolphin') || key.contains('venice')) return Icons.water;
+    if (key.contains('deephermes')) return Icons.auto_fix_high;
+    if (key.contains('llama-4')) return Icons.rocket_launch;
     if (key.contains('llama')) return Icons.local_fire_department;
     if (key.contains('mistral')) return Icons.air;
-    if (key.contains('gemma-3-27b') || key.contains('gemma-3-12b')) return Icons.diamond_outlined;
-    if (key.contains('gemma-3-4b')) return Icons.bolt;
+    if (key.contains('step-3.5') || key.contains('stepfun')) return Icons.flash_on;
+    if (key.contains('minimax')) return Icons.star;
+    if (key.contains('glm')) return Icons.language;
+    if (key.contains('gemma-3-27b')) return Icons.diamond;
+    if (key.contains('gemma')) return Icons.auto_awesome;
+    if (key.contains('gpt-oss-20b')) return Icons.bolt;
     if (key.contains('gpt-oss')) return Icons.hub;
+    if (key.contains('nemotron-nano') || key.contains('nemotron-3-nano')) return Icons.speed;
     if (key.contains('nemotron')) return Icons.memory;
     if (key.contains('coder')) return Icons.terminal;
-    if (key.contains('qwen3-4b')) return Icons.flash_on;
+    if (key.contains('qwen3-next')) return Icons.rocket_launch;
+    if (key.contains('qwen3-4b')) return Icons.electric_bolt;
+    if (key.contains('trinity-large')) return Icons.diamond_outlined;
     if (key.contains('trinity')) return Icons.change_history;
     if (key.contains('pollinations')) return Icons.eco;
     if (key.contains('openrouter/free')) return Icons.shuffle;
@@ -490,15 +636,26 @@ class _ChatScreenState extends State<ChatScreen> {
   Color _modelColor(String key) {
     if (key == 'auto') return const Color(0xFF8B5CF6);
     if (key.contains('offline')) return const Color(0xFF6B7280);
+    if (key.contains('deepseek') && key.contains('r1')) return const Color(0xFF0EA5E9);
+    if (key.contains('deepseek')) return const Color(0xFF0284C7);
+    if (key.contains('dolphin') || key.contains('venice')) return const Color(0xFFE11D48);
+    if (key.contains('deephermes')) return const Color(0xFFA855F7);
+    if (key.contains('llama-4')) return const Color(0xFF2563EB);
     if (key.contains('llama')) return const Color(0xFF3B82F6);
     if (key.contains('mistral')) return const Color(0xFFF97316);
-    if (key.contains('gemma-3-27b') || key.contains('gemma-3-12b')) return const Color(0xFF4285F4);
-    if (key.contains('gemma-3-4b')) return const Color(0xFF34A853);
+    if (key.contains('step-3.5') || key.contains('stepfun')) return const Color(0xFF00C9FF);
+    if (key.contains('minimax')) return const Color(0xFFFF6B35);
+    if (key.contains('glm')) return const Color(0xFF00B4D8);
+    if (key.contains('gemma-3-27b')) return const Color(0xFF4285F4);
+    if (key.contains('gemma')) return const Color(0xFF34A853);
     if (key.contains('gpt-oss-120b')) return const Color(0xFF10B981);
     if (key.contains('gpt-oss')) return const Color(0xFF059669);
+    if (key.contains('nemotron-nano') || key.contains('nemotron-3-nano')) return const Color(0xFF9ACD32);
     if (key.contains('nemotron')) return const Color(0xFF76B900);
     if (key.contains('coder')) return const Color(0xFFEC4899);
+    if (key.contains('qwen3-next')) return const Color(0xFF7C3AED);
     if (key.contains('qwen3-4b')) return const Color(0xFF6366F1);
+    if (key.contains('trinity-large')) return const Color(0xFFDC2626);
     if (key.contains('trinity')) return const Color(0xFFEF4444);
     if (key.contains('pollinations')) return const Color(0xFF22C55E);
     if (key.contains('openrouter/free')) return const Color(0xFF06B6D4);
@@ -639,6 +796,9 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Widget _buildMessageList() {
+    if (_isLoadingHistory) {
+      return SizedBox.shrink();
+    }
     if (_messages.isEmpty && !_isTyping) {
       return _buildWelcomeScreen();
     }

@@ -10,6 +10,7 @@ class ChatMessage {
   final bool isLoading;
   final String? attachment;
   final String? modelId;
+  final String? imagePath;
 
   const ChatMessage({
     required this.id,
@@ -20,6 +21,7 @@ class ChatMessage {
     this.isLoading = false,
     this.attachment,
     this.modelId,
+    this.imagePath,
   });
 
   ChatMessage copyWith({
@@ -27,6 +29,7 @@ class ChatMessage {
     bool? isLoading,
     String? attachment,
     String? modelId,
+    String? imagePath,
   }) {
     return ChatMessage(
       id: id,
@@ -37,6 +40,7 @@ class ChatMessage {
       isLoading: isLoading ?? this.isLoading,
       attachment: attachment ?? this.attachment,
       modelId: modelId ?? this.modelId,
+      imagePath: imagePath ?? this.imagePath,
     );
   }
 

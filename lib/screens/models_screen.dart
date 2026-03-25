@@ -141,9 +141,21 @@ class _ModelsScreenState extends State<ModelsScreen> {
       color: Color(0xFFD946EF),
       tags: ['Best', 'Meta', '8B'],
     ),
+    _OfflineModel(
+      id: 'dolphin-2.6-7b',
+      name: 'Dolphin 2.6 7B',
+      description: 'Creative and open assistant. Handles all topics freely with no restrictions. Great for roleplay & writing.',
+      size: '4.4 GB',
+      ramNeeded: '8 GB RAM',
+      url: 'https://huggingface.co/TheBloke/dolphin-2.6-mistral-7B-GGUF/resolve/main/dolphin-2.6-mistral-7b.Q4_K_M.gguf',
+      filename: 'dolphin-2.6-mistral-7b-Q4_K_M.gguf',
+      icon: Icons.water,
+      color: Color(0xFFE11D48),
+      tags: ['Creative', '7B', 'Chat'],
+    ),
   ];
 
-  static const _categories = ['All', 'Tiny', 'Compact', '7B', '8B', 'Coding'];
+  static const _categories = ['All', 'Tiny', 'Compact', '7B', '8B', 'Coding', 'Creative'];
 
   @override
   void initState() {
