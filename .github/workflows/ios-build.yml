@@ -43,46 +43,48 @@ jobs:
           cd ios
           pod install --repo-update
 
-      - name: Build unsigned iOS app
-        run: flutter build ios --release --no-codesign 2>&1 || true
-
-      - name: Validate and package IPA
+      - name: Build iOS app
         run: |
-          # Find the .app bundle
-          APP_PATH=""
-          if [ -d "build/ios/iphoneos/Runner.app" ]; then
-            APP_PATH="build/ios/iphoneos/Runner.app"
-          else
-            APP_PATH=$(find build/ios -name "Runner.app" -type d 2>/dev/null | head -1)
+          echo "=== Starting Flutter iOS build ==="
+          flutter build ios --release --no-codesign || true
+          echo "=== Build step finished ==="
+
+      - name: Find and validate binary
+        run: |
+          echo "=== Searching for Runner binary ==="
+          find build/ios -name "Runner" -not -name "*.d" -not -name "*.o" -type f 2>/dev/null || echo "No Runner binary found"
+          find build/ios -name "Runner.app" -type d 2>/dev/null || echo "No .app found"
+
+          RUNNER_BIN=""
+          for loc in \
+            "build/ios/iphoneos/Runner.app/Runner" \
+            "build/ios/Release-iphoneos/Runner.app/Runner"; do
+            if [ -f "$loc" ]; then
+              RUNNER_BIN="$loc"
+              break
+            fi
+          done
+
+          if [ -z "$RUNNER_BIN" ]; then
+            RUNNER_BIN=$(find build/ios -path "*/Runner.app/Runner" -type f 2>/dev/null | head -1)
           fi
 
-          if [ -z "$APP_PATH" ]; then
-            echo "ERROR: Runner.app not found"
-            find build/ios -type d 2>/dev/null | head -30
+          if [ -z "$RUNNER_BIN" ]; then
+            echo "ERROR: Runner binary not found"
+            find build/ios -type f -name "Runner*" 2>/dev/null | head -20
             exit 1
           fi
 
-          echo "Found app at: $APP_PATH"
-
-          # Validate the Runner binary
-          RUNNER_BIN="$APP_PATH/Runner"
-          if [ ! -f "$RUNNER_BIN" ]; then
-            echo "ERROR: Runner binary missing inside .app"
-            ls -la "$APP_PATH/"
-            exit 1
-          fi
-
-          echo "=== Binary validation ==="
+          echo "Found Runner at: $RUNNER_BIN"
           file "$RUNNER_BIN"
           lipo -info "$RUNNER_BIN" 2>&1 || true
           ls -lh "$RUNNER_BIN"
 
-          # Package IPA
-          echo "=== Packaging IPA ==="
+          APP_DIR=$(dirname "$RUNNER_BIN")
           mkdir -p Payload
-          cp -r "$APP_PATH" Payload/
+          cp -r "$APP_DIR" Payload/
           zip -r ShadowHub.ipa Payload
-          echo "IPA created: $(du -h ShadowHub.ipa | cut -f1)"
+          echo "IPA size: $(du -h ShadowHub.ipa | cut -f1)"
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4

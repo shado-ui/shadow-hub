@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 jobs:
-  # ── iOS Lite (from stable-backup, proven working) ──
+  # ── iOS Lite (from stable-backup, no offline models) ──
   build-ios-lite:
     runs-on: macos-latest
     timeout-minutes: 30
@@ -20,6 +20,23 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: stable-backup
+
+      - name: Fix signing config for CI (ad-hoc)
+        run: |
+          cd ios
+          # Use ad-hoc signing in xcconfig (dash = ad-hoc, no cert needed)
+          cat > Flutter/Release.xcconfig << 'EOF'
+          #include "Generated.xcconfig"
+          CODE_SIGNING_ALLOWED=YES
+          CODE_SIGNING_REQUIRED=NO
+          CODE_SIGN_IDENTITY=-
+          CODE_SIGN_ENTITLEMENTS=
+          DEVELOPMENT_TEAM=
+          EOF
+
+          # Also fix project.pbxproj
+          sed -i '' 's/CODE_SIGNING_ALLOWED = NO/CODE_SIGNING_ALLOWED = YES/g' Runner.xcodeproj/project.pbxproj
+          sed -i '' 's/CODE_SIGN_IDENTITY = ""/CODE_SIGN_IDENTITY = "-"/g' Runner.xcodeproj/project.pbxproj
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -42,37 +59,53 @@ jobs:
           cd ios
           pod install --repo-update
 
-      - name: Build unsigned iOS app
-        run: flutter build ios --release --no-codesign 2>&1 || true
-
-      - name: Validate and package IPA
+      - name: Build iOS app
         run: |
-          APP_PATH=""
-          if [ -d "build/ios/iphoneos/Runner.app" ]; then
-            APP_PATH="build/ios/iphoneos/Runner.app"
-          else
-            APP_PATH=$(find build/ios -name "Runner.app" -type d 2>/dev/null | head -1)
+          echo "=== Starting Flutter iOS build ==="
+          flutter build ios --release --no-codesign || true
+          echo "=== Build step finished ==="
+
+      - name: Find and validate binary
+        run: |
+          echo "=== Searching for Runner binary ==="
+          find build/ios -name "Runner" -not -name "*.d" -not -name "*.o" -type f 2>/dev/null || echo "No Runner binary found"
+          echo "=== Searching for .app bundles ==="
+          find build/ios -name "Runner.app" -type d 2>/dev/null || echo "No .app found"
+
+          # Try multiple known locations
+          RUNNER_BIN=""
+          for loc in \
+            "build/ios/iphoneos/Runner.app/Runner" \
+            "build/ios/Release-iphoneos/Runner.app/Runner"; do
+            if [ -f "$loc" ]; then
+              RUNNER_BIN="$loc"
+              break
+            fi
+          done
+
+          # Fallback: search recursively
+          if [ -z "$RUNNER_BIN" ]; then
+            RUNNER_BIN=$(find build/ios -path "*/Runner.app/Runner" -type f 2>/dev/null | head -1)
           fi
-          if [ -z "$APP_PATH" ]; then
-            echo "ERROR: Runner.app not found"
-            find build/ios -type d 2>/dev/null | head -30
+
+          if [ -z "$RUNNER_BIN" ]; then
+            echo "ERROR: Runner binary not found anywhere in build/ios"
+            echo "=== All files in build/ios ==="
+            find build/ios -type f -name "Runner*" 2>/dev/null | head -20
             exit 1
           fi
-          echo "Found app at: $APP_PATH"
-          RUNNER_BIN="$APP_PATH/Runner"
-          if [ ! -f "$RUNNER_BIN" ]; then
-            echo "ERROR: Runner binary missing"
-            ls -la "$APP_PATH/"
-            exit 1
-          fi
-          echo "=== Binary validation ==="
+
+          echo "Found Runner at: $RUNNER_BIN"
           file "$RUNNER_BIN"
           lipo -info "$RUNNER_BIN" 2>&1 || true
           ls -lh "$RUNNER_BIN"
+
+          APP_DIR=$(dirname "$RUNNER_BIN")
+          echo "=== Packaging IPA from $APP_DIR ==="
           mkdir -p Payload
-          cp -r "$APP_PATH" Payload/
+          cp -r "$APP_DIR" Payload/
           zip -r ShadowHub-iOS-Lite.ipa Payload
-          echo "IPA created: $(du -h ShadowHub-iOS-Lite.ipa | cut -f1)"
+          echo "IPA size: $(du -h ShadowHub-iOS-Lite.ipa | cut -f1)"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -116,37 +149,49 @@ jobs:
           cd ios
           pod install --repo-update
 
-      - name: Build unsigned iOS app
-        run: flutter build ios --release --no-codesign 2>&1 || true
-
-      - name: Validate and package IPA
+      - name: Build iOS app
         run: |
-          APP_PATH=""
-          if [ -d "build/ios/iphoneos/Runner.app" ]; then
-            APP_PATH="build/ios/iphoneos/Runner.app"
-          else
-            APP_PATH=$(find build/ios -name "Runner.app" -type d 2>/dev/null | head -1)
+          echo "=== Starting Flutter iOS build ==="
+          flutter build ios --release --no-codesign || true
+          echo "=== Build step finished ==="
+
+      - name: Find and validate binary
+        run: |
+          echo "=== Searching for Runner binary ==="
+          find build/ios -name "Runner" -not -name "*.d" -not -name "*.o" -type f 2>/dev/null || echo "No Runner binary found"
+          echo "=== Searching for .app bundles ==="
+          find build/ios -name "Runner.app" -type d 2>/dev/null || echo "No .app found"
+
+          RUNNER_BIN=""
+          for loc in \
+            "build/ios/iphoneos/Runner.app/Runner" \
+            "build/ios/Release-iphoneos/Runner.app/Runner"; do
+            if [ -f "$loc" ]; then
+              RUNNER_BIN="$loc"
+              break
+            fi
+          done
+
+          if [ -z "$RUNNER_BIN" ]; then
+            RUNNER_BIN=$(find build/ios -path "*/Runner.app/Runner" -type f 2>/dev/null | head -1)
           fi
-          if [ -z "$APP_PATH" ]; then
-            echo "ERROR: Runner.app not found"
-            find build/ios -type d 2>/dev/null | head -30
+
+          if [ -z "$RUNNER_BIN" ]; then
+            echo "ERROR: Runner binary not found anywhere in build/ios"
+            find build/ios -type f -name "Runner*" 2>/dev/null | head -20
             exit 1
           fi
-          echo "Found app at: $APP_PATH"
-          RUNNER_BIN="$APP_PATH/Runner"
-          if [ ! -f "$RUNNER_BIN" ]; then
-            echo "ERROR: Runner binary missing"
-            ls -la "$APP_PATH/"
-            exit 1
-          fi
-          echo "=== Binary validation ==="
+
+          echo "Found Runner at: $RUNNER_BIN"
           file "$RUNNER_BIN"
           lipo -info "$RUNNER_BIN" 2>&1 || true
           ls -lh "$RUNNER_BIN"
+
+          APP_DIR=$(dirname "$RUNNER_BIN")
           mkdir -p Payload
-          cp -r "$APP_PATH" Payload/
+          cp -r "$APP_DIR" Payload/
           zip -r ShadowHub-iOS-Full.ipa Payload
-          echo "IPA created: $(du -h ShadowHub-iOS-Full.ipa | cut -f1)"
+          echo "IPA size: $(du -h ShadowHub-iOS-Full.ipa | cut -f1)"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
@@ -154,10 +199,10 @@ jobs:
           name: ShadowHub-iOS-Full
           path: ShadowHub-iOS-Full.ipa
 
-  # ── Create Release with both IPAs ──────────────────
+  # ── Create Release ─────────────────────────────────
   release:
     needs: [build-ios-lite, build-ios-full]
-    if: always() && needs.build-ios-lite.result == 'success'
+    if: always() && (needs.build-ios-lite.result == 'success' || needs.build-ios-full.result == 'success')
     runs-on: ubuntu-latest
 
     steps:
@@ -179,7 +224,7 @@ jobs:
 
             | Build | File | Description |
             |-------|------|-------------|
-            | **iOS Lite** | `ShadowHub-iOS-Lite.ipa` | Online AI only, smaller, guaranteed working |
+            | **iOS Lite** | `ShadowHub-iOS-Lite.ipa` | Online AI only, smaller |
             | **iOS Full** | `ShadowHub-iOS-Full.ipa` | Includes offline model support (llama.cpp) |
 
             ### Install via sideloading
