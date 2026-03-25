@@ -43,35 +43,69 @@ jobs:
           cd ios
           pod install --repo-update
 
-      - name: Build unsigned iOS app
-        run: flutter build ios --release --no-codesign || true
-
-      - name: Create IPA
+      - name: Build with xcodebuild (skip signing properly)
         run: |
-          # Find the built .app (flutter builds it even when signing check fails)
-          APP_PATH=""
-          if [ -d "build/ios/iphoneos/Runner.app" ]; then
-            APP_PATH="build/ios/iphoneos/Runner.app"
-          else
+          flutter build ios --release --no-codesign 2>&1 || echo "Flutter signing check failed (expected)"
+
+          echo "=== Building with xcodebuild directly ==="
+          xcodebuild -workspace ios/Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/ios/derived \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            -quiet
+
+      - name: Validate and package IPA
+        run: |
+          APP_PATH="build/ios/derived/Build/Products/Release-iphoneos/Runner.app"
+          if [ ! -d "$APP_PATH" ]; then
+            APP_PATH=$(find build/ios -name "Runner.app" -path "*/Release-iphoneos/*" -type d 2>/dev/null | head -1)
+          fi
+          if [ ! -d "$APP_PATH" ]; then
             APP_PATH=$(find build/ios -name "Runner.app" -type d 2>/dev/null | head -1)
           fi
 
           if [ -z "$APP_PATH" ]; then
-            echo "ERROR: Runner.app not found anywhere in build/ios/"
-            find build/ios -type d -name "*.app" 2>/dev/null || echo "No .app bundles found"
+            echo "ERROR: Runner.app not found"
+            find build/ios -type d 2>/dev/null | head -30
             exit 1
           fi
 
           echo "Found app at: $APP_PATH"
-          mkdir -p build/ios/ipa/Payload
-          cp -r "$APP_PATH" build/ios/ipa/Payload/
-          cd build/ios/ipa
+          RUNNER_BIN="$APP_PATH/Runner"
+
+          if [ ! -f "$RUNNER_BIN" ]; then
+            echo "ERROR: Runner binary missing"
+            ls -la "$APP_PATH/"
+            exit 1
+          fi
+
+          echo "=== Binary validation ==="
+          file "$RUNNER_BIN"
+          lipo -info "$RUNNER_BIN"
+          SIZE=$(stat -f%z "$RUNNER_BIN")
+          echo "Size: $SIZE bytes"
+
+          if [ "$SIZE" -lt 1000000 ]; then
+            echo "ERROR: Binary too small - likely broken"
+            exit 1
+          fi
+
+          file "$RUNNER_BIN" | grep -q "arm64" || { echo "ERROR: Not arm64"; exit 1; }
+
+          echo "=== Packaging IPA ==="
+          mkdir -p Payload
+          cp -r "$APP_PATH" Payload/
           zip -r ShadowHub.ipa Payload
-          echo "ShadowHub.ipa created ($(du -h ShadowHub.ipa | cut -f1))"
+          echo "IPA size: $(du -h ShadowHub.ipa | cut -f1)"
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: ShadowHub-iOS
-          path: build/ios/ipa/ShadowHub.ipa
+          path: ShadowHub.ipa
           retention-days: 30
