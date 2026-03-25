@@ -25,14 +25,24 @@ workflows:
           pod install --repo-update
       - name: Build unsigned iOS app
         script: |
-          flutter build ios --release --no-codesign
+          xcodebuild -workspace ios/Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination generic/platform=iOS \
+            -archivePath build/ios/Runner.xcarchive \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM="" \
+            archive
       - name: Create IPA from app bundle
         script: |
           mkdir -p build/ios/ipa/Payload
-          cp -r build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
+          cp -r build/ios/Runner.xcarchive/Products/Applications/Runner.app build/ios/ipa/Payload/
           cd build/ios/ipa
           zip -r ShadowHub.ipa Payload
-          echo "✅ ShadowHub.ipa created successfully"
+          echo "ShadowHub.ipa created successfully"
           ls -lh ShadowHub.ipa
     artifacts:
       - build/ios/ipa/ShadowHub.ipa
