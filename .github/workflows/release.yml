@@ -93,7 +93,65 @@ jobs:
           name: ShadowHub-Android
           path: ShadowHub-Android.apk
 
-  # ── iOS Build ──────────────────────────────────────
+  # ── iOS Lite Build (from stable-backup, no offline) ─
+  build-ios-lite:
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout stable-backup branch
+        uses: actions/checkout@v4
+        with:
+          ref: stable-backup
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.0'
+          channel: stable
+          cache: true
+
+      - name: Create .env file
+        run: |
+          echo "GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}" > .env
+          echo "OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }}" >> .env
+          echo "HF_API_KEY=${{ secrets.HF_API_KEY }}" >> .env
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Install CocoaPods
+        run: |
+          cd ios
+          pod install --repo-update
+
+      - name: Build unsigned iOS app
+        run: flutter build ios --release --no-codesign || true
+
+      - name: Create IPA
+        run: |
+          APP_PATH=""
+          if [ -d "build/ios/iphoneos/Runner.app" ]; then
+            APP_PATH="build/ios/iphoneos/Runner.app"
+          else
+            APP_PATH=$(find build/ios -name "Runner.app" -type d 2>/dev/null | head -1)
+          fi
+          if [ -z "$APP_PATH" ]; then
+            echo "ERROR: Runner.app not found"
+            exit 1
+          fi
+          mkdir -p build/ios/ipa/Payload
+          cp -r "$APP_PATH" build/ios/ipa/Payload/
+          cd build/ios/ipa
+          zip -r ../../../ShadowHub-iOS-Lite.ipa Payload
+
+      - name: Upload iOS Lite artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShadowHub-iOS-Lite
+          path: ShadowHub-iOS-Lite.ipa
+
+  # ── iOS Full Build (with offline models) ────────────
   build-ios:
     runs-on: macos-latest
     timeout-minutes: 60
@@ -159,7 +217,7 @@ jobs:
 
   # ── Create GitHub Release ──────────────────────────
   release:
-    needs: [build-windows, build-android, build-ios]
+    needs: [build-windows, build-android, build-ios, build-ios-lite]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -196,17 +254,21 @@ jobs:
             |----------|------|---------|
             | **Windows** | `ShadowHub-Windows.zip` | Extract and run `ai_hub.exe` |
             | **Android** | `ShadowHub-Android.apk` | Install APK (enable unknown sources) |
-            | **iOS/iPad** | `ShadowHub-iOS.ipa` | Sideload via AltStore, Sideloadly, or TrollStore |
+            | **iOS/iPad (Full)** | `ShadowHub-iOS.ipa` | With offline models - sideload via AltStore/Sideloadly/TrollStore |
+            | **iOS/iPad (Lite)** | `ShadowHub-iOS-Lite.ipa` | Online only, smaller - sideload via AltStore/Sideloadly/TrollStore |
 
             ### Features
             - 🤖 Multiple AI providers (Gemini, OpenRouter, HuggingFace)
-            - 📱 Offline model support (download GGUF models, run locally)
+            - 📱 Offline model support (Full build: download GGUF models, run locally)
             - 🖼️ Image generation & vision analysis
             - 📄 PDF & document reading
             - 💬 Chat history & multiple conversations
+
+            > **iOS Full vs Lite:** The Full build includes llama.cpp for running AI models offline on-device. The Lite build is online-only but smaller and faster to install.
           draft: false
           prerelease: false
           files: |
             artifacts/ShadowHub-Windows/ShadowHub-Windows.zip
             artifacts/ShadowHub-Android/ShadowHub-Android.apk
             artifacts/ShadowHub-iOS/ShadowHub-iOS.ipa
+            artifacts/ShadowHub-iOS-Lite/ShadowHub-iOS-Lite.ipa
