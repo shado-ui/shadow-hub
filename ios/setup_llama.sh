@@ -47,12 +47,9 @@ echo "Found: $STATIC_LIBS"
 
 libtool -static -o "$OUTPUT_DIR/lib/libllama-ios.a" $STATIC_LIBS
 
-echo "Copying headers..."
-find "$LLAMA_DIR" -path "*/include/llama.h" -exec cp {} "$OUTPUT_DIR/include/" \;
-find "$LLAMA_DIR" -path "*/include/ggml.h" -exec cp {} "$OUTPUT_DIR/include/" \;
-find "$LLAMA_DIR" -path "*/include/ggml-alloc.h" -exec cp {} "$OUTPUT_DIR/include/" \; 2>/dev/null || true
-find "$LLAMA_DIR" -path "*/include/ggml-backend.h" -exec cp {} "$OUTPUT_DIR/include/" \; 2>/dev/null || true
-find "$LLAMA_DIR" -path "*/include/ggml-cpu.h" -exec cp {} "$OUTPUT_DIR/include/" \; 2>/dev/null || true
+echo "Copying all headers..."
+find "$LLAMA_DIR" -path "*/include/*.h" -exec cp {} "$OUTPUT_DIR/include/" \; 2>/dev/null || true
+find "$LLAMA_DIR" -path "*/src/*.h" -name "llama-*.h" -exec cp {} "$OUTPUT_DIR/include/" \; 2>/dev/null || true
 
 echo "=== Done ==="
 ls -la "$OUTPUT_DIR/lib/"
