@@ -14,8 +14,8 @@ if [ -f "$OUTPUT_DIR/lib/libllama-ios.a" ] && [ -f "$OUTPUT_DIR/include/llama.h"
 fi
 
 if [ ! -d "$LLAMA_DIR" ]; then
-    echo "Cloning llama.cpp..."
-    git clone --depth 1 https://github.com/ggerganov/llama.cpp.git "$LLAMA_DIR"
+    echo "Cloning llama.cpp (pinned to b8514)..."
+    git clone --depth 1 --branch b8514 https://github.com/ggml-org/llama.cpp.git "$LLAMA_DIR"
 fi
 
 echo "Building llama.cpp for iOS arm64..."

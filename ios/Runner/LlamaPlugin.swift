@@ -80,14 +80,16 @@ import UIKit
 
     private func generate(ctx: OpaquePointer, model: OpaquePointer, prompt: String) -> String {
         let maxTokens: Int32 = 512
+        let vocab = llama_model_get_vocab(model)
 
         var tokens = [llama_token](repeating: 0, count: prompt.utf8.count + 16)
-        let nTokens = llama_tokenize(model, prompt, Int32(prompt.utf8.count),
+        let nTokens = llama_tokenize(vocab, prompt, Int32(prompt.utf8.count),
                                      &tokens, Int32(tokens.count), true, false)
         guard nTokens > 0 else { return "[tokenization failed]" }
         tokens = Array(tokens.prefix(Int(nTokens)))
 
-        llama_kv_cache_clear(ctx)
+        let mem = llama_get_memory(ctx)
+        llama_memory_clear(mem, true)
         var batch = llama_batch_get_one(&tokens, nTokens)
         guard llama_decode(ctx, batch) == 0 else { return "[decode failed]" }
 
@@ -100,10 +102,10 @@ import UIKit
         var output = ""
         for _ in 0..<maxTokens {
             let tok = llama_sampler_sample(sampler, ctx, -1)
-            if llama_token_is_eog(model, tok) { break }
+            if llama_vocab_is_eog(vocab, tok) { break }
 
             var buf = [CChar](repeating: 0, count: 256)
-            let n = llama_token_to_piece(model, tok, &buf, Int32(buf.count), 0, false)
+            let n = llama_token_to_piece(vocab, tok, &buf, Int32(buf.count), 0, false)
             if n > 0 {
                 output += String(bytes: buf.prefix(Int(n)).map { UInt8(bitPattern: $0) }, encoding: .utf8) ?? ""
             }
