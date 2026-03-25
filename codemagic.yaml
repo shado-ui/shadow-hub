@@ -1,7 +1,7 @@
 workflows:
   ios-build:
     name: iOS Build (Unsigned + Offline Models)
-    max_build_duration: 45
+    max_build_duration: 60
     instance_type: mac_mini_m2
     environment:
       flutter: stable
@@ -13,6 +13,10 @@ workflows:
           echo "GEMINI_API_KEY=AIzaSyAqtY22pwafDSjXJwUigfGlFlUrJUJjDhs" > .env
           echo "OPENROUTER_API_KEY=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" >> .env
           echo "HF_API_KEY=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" >> .env
+      - name: Build llama.cpp for iOS
+        script: |
+          chmod +x ios/setup_llama.sh
+          bash ios/setup_llama.sh
       - name: Get Flutter packages
         script: flutter pub get
       - name: Install CocoaPods

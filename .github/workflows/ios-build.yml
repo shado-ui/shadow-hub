@@ -10,11 +10,17 @@ on:
 jobs:
   build-ios:
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Build llama.cpp for iOS
+        run: |
+          sed -i '' 's/\r$//' ios/setup_llama.sh
+          chmod +x ios/setup_llama.sh
+          bash ios/setup_llama.sh
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2

@@ -376,6 +376,21 @@
 				CODE_SIGN_IDENTITY = "";
 				CODE_SIGNING_REQUIRED = NO;
 				CODE_SIGNING_ALLOWED = NO;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/llama-lib/include",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/llama-lib/lib",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lllama-ios",
+					"-lstdc++",
+					"-framework",
+					Accelerate,
+				);
 			};
 			name = Profile;
 		};
@@ -559,6 +574,21 @@
 				CODE_SIGN_IDENTITY = "";
 				CODE_SIGNING_REQUIRED = NO;
 				CODE_SIGNING_ALLOWED = NO;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/llama-lib/include",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/llama-lib/lib",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lllama-ios",
+					"-lstdc++",
+					"-framework",
+					Accelerate,
+				);
 			};
 			name = Debug;
 		};
@@ -583,6 +613,21 @@
 				CODE_SIGN_IDENTITY = "";
 				CODE_SIGNING_REQUIRED = NO;
 				CODE_SIGNING_ALLOWED = NO;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/llama-lib/include",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/llama-lib/lib",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lllama-ios",
+					"-lstdc++",
+					"-framework",
+					Accelerate,
+				);
 			};
 			name = Release;
 		};
