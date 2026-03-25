@@ -1,4 +1,4 @@
-name: Release iOS
+name: Release
 
 on:
   workflow_dispatch:
@@ -221,10 +221,92 @@ jobs:
           name: ShadowHub-iOS-Full
           path: ShadowHub-iOS-Full.ipa
 
+  # ── Android APK ──────────────────────────────────
+  build-android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.0'
+          channel: stable
+          cache: true
+
+      - name: Create .env file
+        run: |
+          echo "GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}" > .env
+          echo "OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }}" >> .env
+          echo "HF_API_KEY=${{ secrets.HF_API_KEY }}" >> .env
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build APK
+        run: flutter build apk --release
+
+      - name: Rename APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk ShadowHub-Android.apk
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShadowHub-Android
+          path: ShadowHub-Android.apk
+
+  # ── Windows ──────────────────────────────────────
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.0'
+          channel: stable
+          cache: true
+
+      - name: Create .env file
+        shell: bash
+        run: |
+          echo "GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}" > .env
+          echo "OPENROUTER_API_KEY=${{ secrets.OPENROUTER_API_KEY }}" >> .env
+          echo "HF_API_KEY=${{ secrets.HF_API_KEY }}" >> .env
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Windows
+        run: flutter build windows --release
+
+      - name: Package ZIP
+        shell: pwsh
+        run: Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath ShadowHub-Windows.zip
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ShadowHub-Windows
+          path: ShadowHub-Windows.zip
+
   # ── Create Release ─────────────────────────────────
   release:
-    needs: [build-ios-lite, build-ios-full]
-    if: always() && (needs.build-ios-lite.result == 'success' || needs.build-ios-full.result == 'success')
+    needs: [build-ios-lite, build-ios-full, build-android, build-windows]
+    if: always() && (needs.build-ios-lite.result == 'success' || needs.build-ios-full.result == 'success' || needs.build-android.result == 'success' || needs.build-windows.result == 'success')
     runs-on: ubuntu-latest
 
     steps:
@@ -239,23 +321,27 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0-ios
-          name: ShadowHub iOS
+          tag_name: v1.0.0
+          name: ShadowHub v1.0.0
           body: |
-            ## iOS Downloads
+            ## Downloads
 
-            | Build | File | Description |
-            |-------|------|-------------|
+            | Platform | File | Description |
+            |----------|------|-------------|
+            | **Android** | `ShadowHub-Android.apk` | Android 8+ (arm64) |
+            | **Windows** | `ShadowHub-Windows.zip` | Windows 10+ (x64) |
             | **iOS Lite** | `ShadowHub-iOS-Lite.ipa` | Online AI only, smaller |
             | **iOS Full** | `ShadowHub-iOS-Full.ipa` | Includes offline model support (llama.cpp) |
 
-            ### Install via sideloading
+            ### iOS Install (sideloading)
             - **AltStore** — free, refreshes every 7 days
             - **Sideloadly** — free, drag & drop IPA
             - **TrollStore** — permanent install (jailbreak)
           draft: false
           prerelease: false
-          make_latest: false
+          make_latest: true
           files: |
             artifacts/ShadowHub-iOS-Lite/ShadowHub-iOS-Lite.ipa
             artifacts/ShadowHub-iOS-Full/ShadowHub-iOS-Full.ipa
+            artifacts/ShadowHub-Android/ShadowHub-Android.apk
+            artifacts/ShadowHub-Windows/ShadowHub-Windows.zip
