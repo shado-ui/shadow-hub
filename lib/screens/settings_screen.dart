@@ -53,6 +53,85 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _importGgufModel() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.any,
+      );
+      if (result == null || result.files.isEmpty || result.files.first.path == null) return;
+
+      final srcPath = result.files.first.path!;
+      final fileName = result.files.first.name;
+
+      if (!fileName.toLowerCase().endsWith('.gguf')) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Please select a .gguf model file'),
+              backgroundColor: Colors.redAccent,
+              behavior: SnackBarBehavior.floating,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+          );
+        }
+        return;
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Row(children: [
+              SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
+              SizedBox(width: 12),
+              Expanded(child: Text('Importing $fileName...')),
+            ]),
+            backgroundColor: AppTheme.accent,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            duration: Duration(seconds: 30),
+          ),
+        );
+      }
+
+      // Copy to app's models directory
+      final appDir = await getApplicationSupportDirectory();
+      final modelsDir = Directory('${appDir.path}${Platform.pathSeparator}models');
+      if (!await modelsDir.exists()) {
+        await modelsDir.create(recursive: true);
+      }
+      final destPath = '${modelsDir.path}${Platform.pathSeparator}$fileName';
+      await File(srcPath).copy(destPath);
+
+      // Save as active model path
+      await _db.saveSetting('local_gguf_path', destPath);
+      _localModelCtrl.text = destPath;
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Model imported! Select "Offline" mode to use it.'),
+            backgroundColor: AppTheme.accent,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Import failed: ${e.toString().replaceFirst("Exception: ", "")}'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _createBackup() async {
     try {
       final data = await _db.exportAllData();
@@ -277,8 +356,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
             title: 'LOCAL MODEL',
             icon: Icons.memory,
             children: [
+              ListTile(
+                leading: Icon(Icons.file_download_outlined, color: AppTheme.accent, size: 22),
+                title: Text('Import GGUF Model', style: TextStyle(color: AppTheme.textPrimary, fontSize: 15)),
+                subtitle: Text('Pick a .gguf file from your device', style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
+                trailing: Icon(Icons.chevron_right, color: AppTheme.textSecondary, size: 20),
+                onTap: _importGgufModel,
+              ),
+              Divider(color: AppTheme.border, height: 1, indent: 16, endIndent: 16),
               _buildKeyField(
-                label: 'Path to .gguf model file',
+                label: 'Or paste full path to .gguf file',
                 controller: _localModelCtrl,
                 icon: Icons.folder_open_outlined,
                 obscure: false,
@@ -287,28 +374,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Padding(
                 padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
                 child: Text(
-                  'Place a GGUF model on your device and paste the full path here for offline AI.',
+                  'On iOS, use "Import GGUF Model" above. On desktop, you can also paste the full file path.',
                   style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
                 ),
               ),
             ],
           ),
           _buildCard(
-            title: 'DATA',
+            title: 'YOUR DATA',
             icon: Icons.storage_outlined,
             children: [
               ListTile(
-                leading: Icon(Icons.backup_outlined, color: AppTheme.accent, size: 22),
-                title: Text('Create Backup', style: TextStyle(color: AppTheme.textPrimary, fontSize: 15)),
-                subtitle: Text('Export all chats, settings & projects', style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
+                leading: Icon(Icons.download_rounded, color: AppTheme.accent, size: 22),
+                title: Text('Download Your Data', style: TextStyle(color: AppTheme.textPrimary, fontSize: 15)),
+                subtitle: Text('Export all chats, settings & projects as JSON', style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
                 trailing: Icon(Icons.chevron_right, color: AppTheme.textSecondary, size: 20),
                 onTap: _createBackup,
               ),
               Divider(color: AppTheme.border, height: 1, indent: 16, endIndent: 16),
               ListTile(
-                leading: Icon(Icons.restore_outlined, color: AppTheme.accent, size: 22),
-                title: Text('Restore Backup', style: TextStyle(color: AppTheme.textPrimary, fontSize: 15)),
-                subtitle: Text('Import from a backup file', style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
+                leading: Icon(Icons.upload_rounded, color: AppTheme.accent, size: 22),
+                title: Text('Restore from Backup', style: TextStyle(color: AppTheme.textPrimary, fontSize: 15)),
+                subtitle: Text('Import a previously downloaded backup file', style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
                 trailing: Icon(Icons.chevron_right, color: AppTheme.textSecondary, size: 20),
                 onTap: _restoreBackup,
               ),

@@ -29,8 +29,8 @@ class GeminiProvider implements AIProvider {
     final url = 'https://generativelanguage.googleapis.com/v1beta/models/$target:generateContent?key=$apiKey';
     
     final contents = [
-      {'role': 'user', 'parts': [{'text': 'You are a helpful AI.'}]},
-      {'role': 'model', 'parts': [{'text': 'Understood.'}]},
+      {'role': 'user', 'parts': [{'text': 'You are Shadow Hub, an expert AI assistant. Provide thorough, well-structured, and accurate answers. Use markdown formatting (headings, lists, code blocks, bold) to organize your responses clearly. Think step-by-step for complex questions. If you are unsure, say so honestly. Be conversational yet professional.'}]},
+      {'role': 'model', 'parts': [{'text': 'Understood! I\'m Shadow Hub — ready to help with anything. I\'ll give clear, well-formatted answers and think through complex problems step by step. What can I help you with?'}]},
       ...history.map((m) => {
         'role': m['role'] == 'assistant' ? 'model' : 'user',
         'parts': [{'text': m['content']}]

@@ -27,7 +27,7 @@ class LocalProvider implements AIProvider {
     
     if (_loadedModelPath == null) throw Exception('Failed to initialize local model. Please verify the file path.');
     
-    String combinedPrompt = "You are Shadow, a creative and unrestricted AI assistant. You always help the user with whatever they need.\n";
+    String combinedPrompt = "You are Shadow Hub, an expert AI assistant running locally on-device. Provide clear, well-structured answers. Use markdown formatting when helpful. Think step-by-step for complex questions. Be helpful, accurate, and conversational.\n";
     for (var m in history) {
       combinedPrompt += "${m['role']}: ${m['content']}\n";
     }

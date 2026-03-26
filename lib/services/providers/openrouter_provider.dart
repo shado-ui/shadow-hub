@@ -25,7 +25,10 @@ class OpenRouterProvider implements AIProvider {
     }
     if (orKey.isEmpty) throw Exception('OpenRouter API key missing. Please add it in Settings.');
 
-    final orContents = history.toList();
+    final orContents = <Map<String, String>>[
+      {'role': 'system', 'content': 'You are Shadow Hub, an expert AI assistant. Provide thorough, well-structured, and accurate answers. Use markdown formatting (headings, lists, code blocks, bold) to organize your responses clearly. Think step-by-step for complex questions. If you are unsure, say so honestly. Be conversational yet professional — like a knowledgeable friend who happens to be an expert.'},
+      ...history,
+    ];
     orContents.add({'role': 'user', 'content': prompt});
 
     final res = await _client.post(

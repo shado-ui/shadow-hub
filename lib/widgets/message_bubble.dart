@@ -27,32 +27,26 @@ class MessageBubble extends StatelessWidget {
     'openrouter:qwen/qwen3-4b:free': 'Qwen3 4B',
     'openrouter:arcee-ai/trinity-mini:free': 'Trinity Mini',
     'openrouter:nvidia/nemotron-nano-9b-v2:free': 'Nemotron Nano 9B',
-    'openrouter:google/gemma-3-4b-it:free': 'Gemma 3 4B',
+    'openrouter:nvidia/nemotron-3-nano-30b-a3b:free': 'Nemotron 3 Nano 30B',
     // General
     'openrouter:openrouter/free': 'Auto Router',
     'openrouter:meta-llama/llama-3.3-70b-instruct:free': 'Llama 3.3 70B',
-    'openrouter:meta-llama/llama-4-maverick:free': 'Llama 4 Maverick',
-    'openrouter:meta-llama/llama-4-scout:free': 'Llama 4 Scout',
     'openrouter:mistralai/mistral-small-3.1-24b-instruct:free': 'Mistral 3.1',
     'openrouter:stepfun/step-3.5-flash:free': 'Step 3.5 Flash',
     'openrouter:minimax/minimax-m2.5:free': 'MiniMax M2.5',
     'openrouter:z-ai/glm-4.5-air:free': 'GLM 4.5 Air',
-    'openrouter:google/gemma-3-12b-it:free': 'Gemma 3 12B',
-    'openrouter:google/gemma-3-27b-it:free': 'Gemma 3 27B',
     // Powerful
     'openrouter:openai/gpt-oss-120b:free': 'GPT-OSS 120B',
-    'openrouter:nvidia/nemotron-3-super-120b-a12b:free': 'Nemotron 120B',
+    'openrouter:nvidia/nemotron-3-super-120b-a12b:free': 'Nemotron 3 Super 120B',
     'openrouter:qwen/qwen3-next-80b-a3b-instruct:free': 'Qwen3 Next 80B',
     'openrouter:arcee-ai/trinity-large-preview:free': 'Trinity Large',
     'openrouter:deepseek/deepseek-r1:free': 'DeepSeek R1',
     'openrouter:deepseek/deepseek-chat:free': 'DeepSeek V3',
     // Coding
     'openrouter:qwen/qwen3-coder:free': 'Qwen3 Coder',
-    'openrouter:qwen/qwen-2.5-coder-7b-instruct:free': 'Qwen 2.5 Coder',
-    // Creative
-    'openrouter:cognitivecomputations/dolphin-mistral-24b-venice-edition:free': 'Venice 24B',
-    // Other
-    'openrouter:nousresearch/deephermes-3-llama-3-8b-preview:free': 'DeepHermes 3',
+    // Vision
+    'openrouter:nvidia/nemotron-nano-12b-v2-vl:free': 'Nemotron 12B Vision',
+    // Unlimited
     'pollinations:openai': 'Pollinations',
   };
 
@@ -73,18 +67,14 @@ class MessageBubble extends StatelessWidget {
     if (mid.contains('offline')) return Icons.download_done;
     if (mid.contains('deepseek') && mid.contains('r1')) return Icons.psychology;
     if (mid.contains('deepseek')) return Icons.explore;
-    if (mid.contains('dolphin') || mid.contains('venice')) return Icons.water;
-    if (mid.contains('deephermes')) return Icons.auto_fix_high;
-    if (mid.contains('llama-4')) return Icons.rocket_launch;
     if (mid.contains('llama')) return Icons.local_fire_department;
     if (mid.contains('mistral')) return Icons.air;
     if (mid.contains('step-3.5') || mid.contains('stepfun')) return Icons.flash_on;
     if (mid.contains('minimax')) return Icons.star;
     if (mid.contains('glm')) return Icons.language;
-    if (mid.contains('gemma-3-27b')) return Icons.diamond;
-    if (mid.contains('gemma')) return Icons.auto_awesome;
     if (mid.contains('gpt-oss-20b')) return Icons.bolt;
     if (mid.contains('gpt-oss')) return Icons.hub;
+    if (mid.contains('nemotron-nano-12b') && mid.contains('vl')) return Icons.visibility;
     if (mid.contains('nemotron-nano') || mid.contains('nemotron-3-nano')) return Icons.speed;
     if (mid.contains('nemotron')) return Icons.memory;
     if (mid.contains('coder')) return Icons.terminal;
@@ -103,18 +93,14 @@ class MessageBubble extends StatelessWidget {
     if (mid.contains('offline')) return const Color(0xFF6B7280);
     if (mid.contains('deepseek') && mid.contains('r1')) return const Color(0xFF0EA5E9);
     if (mid.contains('deepseek')) return const Color(0xFF0284C7);
-    if (mid.contains('dolphin') || mid.contains('venice')) return const Color(0xFFE11D48);
-    if (mid.contains('deephermes')) return const Color(0xFFA855F7);
-    if (mid.contains('llama-4')) return const Color(0xFF2563EB);
     if (mid.contains('llama')) return const Color(0xFF3B82F6);
     if (mid.contains('mistral')) return const Color(0xFFF97316);
     if (mid.contains('step-3.5') || mid.contains('stepfun')) return const Color(0xFF00C9FF);
     if (mid.contains('minimax')) return const Color(0xFFFF6B35);
     if (mid.contains('glm')) return const Color(0xFF00B4D8);
-    if (mid.contains('gemma-3-27b')) return const Color(0xFF4285F4);
-    if (mid.contains('gemma')) return const Color(0xFF34A853);
     if (mid.contains('gpt-oss-120b')) return const Color(0xFF10B981);
     if (mid.contains('gpt-oss')) return const Color(0xFF059669);
+    if (mid.contains('nemotron-nano-12b') && mid.contains('vl')) return const Color(0xFF00E676);
     if (mid.contains('nemotron-nano') || mid.contains('nemotron-3-nano')) return const Color(0xFF9ACD32);
     if (mid.contains('nemotron')) return const Color(0xFF76B900);
     if (mid.contains('coder')) return const Color(0xFFEC4899);
