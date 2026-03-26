@@ -44,7 +44,7 @@ class OpenRouterProvider implements AIProvider {
         'messages': orContents,
         'temperature': 0.7,
       }),
-    ).timeout(Duration(seconds: 40));
+    ).timeout(Duration(seconds: 25));
 
     if (res.statusCode != 200) {
       String detail = '';

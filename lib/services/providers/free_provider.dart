@@ -54,7 +54,7 @@ class FreeProvider implements AIProvider {
         'model': 'openai',
         'seed': DateTime.now().millisecondsSinceEpoch,
       }),
-    ).timeout(Duration(seconds: 45));
+    ).timeout(Duration(seconds: 25));
 
     if (res.statusCode != 200) throw Exception('${res.statusCode}');
     final body = res.body.trim();
@@ -89,11 +89,11 @@ class FreeProvider implements AIProvider {
         'messages': messages,
         'temperature': 0.7,
       }),
-    ).timeout(Duration(seconds: 40));
+    ).timeout(Duration(seconds: 25));
 
     if (res.statusCode == 429) {
       // Rate limited — wait briefly and retry once
-      await Future.delayed(Duration(seconds: 2));
+      await Future.delayed(Duration(seconds: 1));
       final retry = await http.post(
         Uri.parse('https://openrouter.ai/api/v1/chat/completions'),
         headers: {
@@ -107,7 +107,7 @@ class FreeProvider implements AIProvider {
           'messages': messages,
           'temperature': 0.7,
         }),
-      ).timeout(Duration(seconds: 40));
+      ).timeout(Duration(seconds: 25));
       if (retry.statusCode == 200) {
         return _parseOpenRouterResponse(retry.body);
       }
@@ -132,13 +132,15 @@ class FreeProvider implements AIProvider {
   Future<String> _tryOpenRouterSpecificModel(List<Map<String, String>> messages) async {
     final orKey = await _getOpenRouterKey();
     // Try a specific free model to bypass the auto-router rate limit
+    // Confirmed working models first, then rate-limited ones as backup
     final models = [
-      'meta-llama/llama-3.3-70b-instruct:free',
-      'openai/gpt-oss-120b:free',
+      'google/gemma-3n-e4b-it:free',
       'nvidia/nemotron-3-super-120b-a12b:free',
-      'nousresearch/hermes-3-llama-3.1-405b:free',
+      'arcee-ai/trinity-mini:free',
+      'z-ai/glm-4.5-air:free',
+      'stepfun/step-3.5-flash:free',
       'google/gemma-3-27b-it:free',
-      'qwen/qwen3-4b:free',
+      'meta-llama/llama-3.3-70b-instruct:free',
     ];
 
     for (final model in models) {
@@ -156,7 +158,7 @@ class FreeProvider implements AIProvider {
             'messages': messages,
             'temperature': 0.7,
           }),
-        ).timeout(Duration(seconds: 40));
+        ).timeout(Duration(seconds: 20));
 
         if (res.statusCode == 200) {
           return _parseOpenRouterResponse(res.body);

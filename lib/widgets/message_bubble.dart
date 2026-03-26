@@ -22,25 +22,23 @@ class MessageBubble extends StatelessWidget {
 
   static const _modelNames = <String, String>{
     'auto': 'Shadow Hub',
-    // Fast
-    'openrouter:openai/gpt-oss-20b:free': 'GPT-OSS 20B',
-    'openrouter:qwen/qwen3-4b:free': 'Qwen3 4B',
+    // Fast & Reliable
+    'openrouter:google/gemma-3n-e2b-it:free': 'Gemma 3n 2B',
     'openrouter:google/gemma-3n-e4b-it:free': 'Gemma 3n 4B',
-    'openrouter:nvidia/nemotron-nano-9b-v2:free': 'Nemotron Nano 9B',
     'openrouter:google/gemma-3-4b-it:free': 'Gemma 3 4B',
+    'openrouter:liquid/lfm-2.5-1.2b-instruct:free': 'LiquidAI LFM',
+    'openrouter:nvidia/nemotron-nano-9b-v2:free': 'Nemotron Nano 9B',
     // General
-    'openrouter:openrouter/free': 'Auto Router',
-    'openrouter:google/gemma-3-12b-it:free': 'Gemma 3 12B',
-    'openrouter:mistralai/mistral-small-3.1-24b-instruct:free': 'Mistral 3.1',
     'openrouter:arcee-ai/trinity-mini:free': 'Trinity Mini',
-    'openrouter:google/gemma-3-27b-it:free': 'Gemma 3 27B',
     'openrouter:nvidia/nemotron-3-nano-30b-a3b:free': 'Nemotron 3 Nano 30B',
-    'openrouter:minimax/minimax-m2.5:free': 'MiniMax M2.5',
     'openrouter:z-ai/glm-4.5-air:free': 'GLM 4.5 Air',
+    'openrouter:google/gemma-3-12b-it:free': 'Gemma 3 12B',
+    'openrouter:google/gemma-3-27b-it:free': 'Gemma 3 27B',
+    'openrouter:mistralai/mistral-small-3.1-24b-instruct:free': 'Mistral 3.1',
+    'openrouter:qwen/qwen3-4b:free': 'Qwen3 4B',
     // Powerful
     'openrouter:meta-llama/llama-3.3-70b-instruct:free': 'Llama 3.3 70B',
     'openrouter:qwen/qwen3-next-80b-a3b-instruct:free': 'Qwen3 Next 80B',
-    'openrouter:openai/gpt-oss-120b:free': 'GPT-OSS 120B',
     'openrouter:nvidia/nemotron-3-super-120b-a12b:free': 'Nemotron 3 Super 120B',
     'openrouter:stepfun/step-3.5-flash:free': 'Step 3.5 Flash',
     'openrouter:arcee-ai/trinity-large-preview:free': 'Trinity Large',
@@ -49,6 +47,8 @@ class MessageBubble extends StatelessWidget {
     'openrouter:qwen/qwen3-coder:free': 'Qwen3 Coder',
     // Vision
     'openrouter:nvidia/nemotron-nano-12b-v2-vl:free': 'Nemotron 12B Vision',
+    // Auto Router
+    'openrouter:openrouter/free': 'Auto Router',
     // Unlimited
     'pollinations:openai': 'Pollinations',
   };
@@ -69,16 +69,14 @@ class MessageBubble extends StatelessWidget {
     if (mid == 'auto') return Icons.auto_awesome;
     if (mid.contains('offline')) return Icons.download_done;
     if (mid.contains('hermes')) return Icons.shield;
+    if (mid.contains('liquid') || mid.contains('lfm')) return Icons.water_drop;
     if (mid.contains('llama')) return Icons.local_fire_department;
     if (mid.contains('mistral')) return Icons.air;
     if (mid.contains('step-3.5') || mid.contains('stepfun')) return Icons.flash_on;
-    if (mid.contains('minimax')) return Icons.star;
     if (mid.contains('glm')) return Icons.language;
-    if (mid.contains('gemma-3n')) return Icons.auto_awesome;
+    if (mid.contains('gemma-3n')) return Icons.bolt;
     if (mid.contains('gemma-3-27b')) return Icons.diamond;
     if (mid.contains('gemma')) return Icons.blur_on;
-    if (mid.contains('gpt-oss-20b')) return Icons.bolt;
-    if (mid.contains('gpt-oss')) return Icons.hub;
     if (mid.contains('nemotron-nano-12b') && mid.contains('vl')) return Icons.visibility;
     if (mid.contains('nemotron-nano') || mid.contains('nemotron-3-nano')) return Icons.speed;
     if (mid.contains('nemotron')) return Icons.memory;
@@ -97,16 +95,14 @@ class MessageBubble extends StatelessWidget {
     if (mid == 'auto') return const Color(0xFF8B5CF6);
     if (mid.contains('offline')) return const Color(0xFF6B7280);
     if (mid.contains('hermes')) return const Color(0xFF6D28D9);
+    if (mid.contains('liquid') || mid.contains('lfm')) return const Color(0xFF00BCD4);
     if (mid.contains('llama')) return const Color(0xFF3B82F6);
     if (mid.contains('mistral')) return const Color(0xFFF97316);
     if (mid.contains('step-3.5') || mid.contains('stepfun')) return const Color(0xFF00C9FF);
-    if (mid.contains('minimax')) return const Color(0xFFFF6B35);
     if (mid.contains('glm')) return const Color(0xFF00B4D8);
     if (mid.contains('gemma-3n')) return const Color(0xFF4CAF50);
     if (mid.contains('gemma-3-27b')) return const Color(0xFF4285F4);
     if (mid.contains('gemma')) return const Color(0xFF34A853);
-    if (mid.contains('gpt-oss-120b')) return const Color(0xFF10B981);
-    if (mid.contains('gpt-oss')) return const Color(0xFF059669);
     if (mid.contains('nemotron-nano-12b') && mid.contains('vl')) return const Color(0xFF00E676);
     if (mid.contains('nemotron-nano') || mid.contains('nemotron-3-nano')) return const Color(0xFF9ACD32);
     if (mid.contains('nemotron')) return const Color(0xFF76B900);

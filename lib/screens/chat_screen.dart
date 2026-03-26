@@ -471,25 +471,23 @@ class _ChatScreenState extends State<ChatScreen> {
 
   static const _baseModels = <String, String>{
     'auto': 'Shadow Hub (Auto)',
-    // --- Fast (small, quick responses) ---
-    'openrouter:openai/gpt-oss-20b:free': 'GPT-OSS 20B (Free)',
-    'openrouter:qwen/qwen3-4b:free': 'Qwen3 4B (Free)',
+    // --- Fast & Reliable (confirmed working, low rate limits) ---
+    'openrouter:google/gemma-3n-e2b-it:free': 'Gemma 3n 2B ⚡ (Free)',
     'openrouter:google/gemma-3n-e4b-it:free': 'Gemma 3n 4B (Free)',
-    'openrouter:nvidia/nemotron-nano-9b-v2:free': 'Nemotron Nano 9B (Free)',
     'openrouter:google/gemma-3-4b-it:free': 'Gemma 3 4B (Free)',
+    'openrouter:liquid/lfm-2.5-1.2b-instruct:free': 'LiquidAI LFM 1.2B ⚡ (Free)',
+    'openrouter:nvidia/nemotron-nano-9b-v2:free': 'Nemotron Nano 9B (Free)',
     // --- General Purpose ---
-    'openrouter:openrouter/free': 'Auto Router (Free)',
-    'openrouter:google/gemma-3-12b-it:free': 'Gemma 3 12B (Free)',
-    'openrouter:mistralai/mistral-small-3.1-24b-instruct:free': 'Mistral Small 3.1 (Free)',
     'openrouter:arcee-ai/trinity-mini:free': 'Trinity Mini 26B (Free)',
-    'openrouter:google/gemma-3-27b-it:free': 'Gemma 3 27B (Free)',
     'openrouter:nvidia/nemotron-3-nano-30b-a3b:free': 'Nemotron 3 Nano 30B (Free)',
-    'openrouter:minimax/minimax-m2.5:free': 'MiniMax M2.5 (Free)',
     'openrouter:z-ai/glm-4.5-air:free': 'GLM 4.5 Air (Free)',
+    'openrouter:google/gemma-3-12b-it:free': 'Gemma 3 12B (Free)',
+    'openrouter:google/gemma-3-27b-it:free': 'Gemma 3 27B (Free)',
+    'openrouter:mistralai/mistral-small-3.1-24b-instruct:free': 'Mistral Small 3.1 (Free)',
+    'openrouter:qwen/qwen3-4b:free': 'Qwen3 4B (Free)',
     // --- Powerful (larger, smarter) ---
     'openrouter:meta-llama/llama-3.3-70b-instruct:free': 'Llama 3.3 70B (Free)',
     'openrouter:qwen/qwen3-next-80b-a3b-instruct:free': 'Qwen3 Next 80B (Free)',
-    'openrouter:openai/gpt-oss-120b:free': 'GPT-OSS 120B (Free)',
     'openrouter:nvidia/nemotron-3-super-120b-a12b:free': 'Nemotron 3 Super 120B (Free)',
     'openrouter:stepfun/step-3.5-flash:free': 'Step 3.5 Flash 196B (Free)',
     'openrouter:arcee-ai/trinity-large-preview:free': 'Trinity Large 400B (Free)',
@@ -498,6 +496,8 @@ class _ChatScreenState extends State<ChatScreen> {
     'openrouter:qwen/qwen3-coder:free': 'Qwen3 Coder (Free)',
     // --- Vision ---
     'openrouter:nvidia/nemotron-nano-12b-v2-vl:free': 'Nemotron 12B Vision (Free)',
+    // --- Auto Router ---
+    'openrouter:openrouter/free': 'Auto Router (Free)',
     // --- Unlimited ---
     'pollinations:openai': 'Pollinations (Unlimited)',
   };
@@ -529,16 +529,14 @@ class _ChatScreenState extends State<ChatScreen> {
     if (key == 'auto') return Icons.auto_awesome;
     if (key.contains('offline')) return Icons.download_done;
     if (key.contains('hermes')) return Icons.shield;
+    if (key.contains('liquid') || key.contains('lfm')) return Icons.water_drop;
     if (key.contains('llama')) return Icons.local_fire_department;
     if (key.contains('mistral')) return Icons.air;
     if (key.contains('step-3.5') || key.contains('stepfun')) return Icons.flash_on;
-    if (key.contains('minimax')) return Icons.star;
     if (key.contains('glm')) return Icons.language;
-    if (key.contains('gemma-3n')) return Icons.auto_awesome;
+    if (key.contains('gemma-3n')) return Icons.bolt;
     if (key.contains('gemma-3-27b')) return Icons.diamond;
     if (key.contains('gemma')) return Icons.blur_on;
-    if (key.contains('gpt-oss-20b')) return Icons.bolt;
-    if (key.contains('gpt-oss')) return Icons.hub;
     if (key.contains('nemotron-nano-12b') && key.contains('vl')) return Icons.visibility;
     if (key.contains('nemotron-nano') || key.contains('nemotron-3-nano')) return Icons.speed;
     if (key.contains('nemotron')) return Icons.memory;
@@ -556,16 +554,14 @@ class _ChatScreenState extends State<ChatScreen> {
     if (key == 'auto') return const Color(0xFF8B5CF6);
     if (key.contains('offline')) return const Color(0xFF6B7280);
     if (key.contains('hermes')) return const Color(0xFF6D28D9);
+    if (key.contains('liquid') || key.contains('lfm')) return const Color(0xFF00BCD4);
     if (key.contains('llama')) return const Color(0xFF3B82F6);
     if (key.contains('mistral')) return const Color(0xFFF97316);
     if (key.contains('step-3.5') || key.contains('stepfun')) return const Color(0xFF00C9FF);
-    if (key.contains('minimax')) return const Color(0xFFFF6B35);
     if (key.contains('glm')) return const Color(0xFF00B4D8);
     if (key.contains('gemma-3n')) return const Color(0xFF4CAF50);
     if (key.contains('gemma-3-27b')) return const Color(0xFF4285F4);
     if (key.contains('gemma')) return const Color(0xFF34A853);
-    if (key.contains('gpt-oss-120b')) return const Color(0xFF10B981);
-    if (key.contains('gpt-oss')) return const Color(0xFF059669);
     if (key.contains('nemotron-nano-12b') && key.contains('vl')) return const Color(0xFF00E676);
     if (key.contains('nemotron-nano') || key.contains('nemotron-3-nano')) return const Color(0xFF9ACD32);
     if (key.contains('nemotron')) return const Color(0xFF76B900);
@@ -602,48 +598,51 @@ class _ChatScreenState extends State<ChatScreen> {
       context: context,
       backgroundColor: AppTheme.surface,
       isScrollControlled: true,
+      enableDrag: false,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => DraggableScrollableSheet(
-        initialChildSize: 0.65,
-        minChildSize: 0.4,
-        maxChildSize: 0.85,
-        expand: false,
-        builder: (ctx, scrollController) => SafeArea(
-          child: Column(
-            children: [
-              Container(
-                width: 40, height: 4,
-                margin: EdgeInsets.symmetric(vertical: 12),
-                decoration: BoxDecoration(color: AppTheme.border, borderRadius: BorderRadius.circular(2)),
-              ),
-              Padding(
-                padding: EdgeInsets.only(bottom: 8),
-                child: Text('Select Model', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold, fontSize: 16)),
-              ),
-              Expanded(
-                child: ListView(
-                  controller: scrollController,
-                  children: _models.entries.map((e) {
-                    final isSelected = _selectedModelId == e.key;
-                    return ListTile(
-                      leading: _modelAvatar(e.key),
-                      title: Text(e.value, style: TextStyle(
-                        color: isSelected ? AppTheme.accent : AppTheme.textPrimary,
-                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal, fontSize: 14,
-                      )),
-                      trailing: isSelected ? Icon(Icons.check_circle, color: AppTheme.accent, size: 20) : null,
-                      onTap: () {
-                        setState(() => _selectedModelId = e.key);
-                        Navigator.pop(ctx);
-                      },
-                    );
-                  }).toList(),
+      builder: (ctx) {
+        final screenHeight = MediaQuery.of(ctx).size.height;
+        return SafeArea(
+          child: SizedBox(
+            height: screenHeight * 0.65,
+            child: Column(
+              children: [
+                GestureDetector(
+                  onTap: () => Navigator.pop(ctx),
+                  child: Container(
+                    width: 40, height: 4,
+                    margin: EdgeInsets.symmetric(vertical: 12),
+                    decoration: BoxDecoration(color: AppTheme.border, borderRadius: BorderRadius.circular(2)),
+                  ),
                 ),
-              ),
-            ],
+                Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Text('Select Model', style: TextStyle(color: AppTheme.textPrimary, fontWeight: FontWeight.bold, fontSize: 16)),
+                ),
+                Expanded(
+                  child: ListView(
+                    children: _models.entries.map((e) {
+                      final isSelected = _selectedModelId == e.key;
+                      return ListTile(
+                        leading: _modelAvatar(e.key),
+                        title: Text(e.value, style: TextStyle(
+                          color: isSelected ? AppTheme.accent : AppTheme.textPrimary,
+                          fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal, fontSize: 14,
+                        )),
+                        trailing: isSelected ? Icon(Icons.check_circle, color: AppTheme.accent, size: 20) : null,
+                        onTap: () {
+                          setState(() => _selectedModelId = e.key);
+                          Navigator.pop(ctx);
+                        },
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
