@@ -61,10 +61,10 @@ class AppTheme {
     'Ocean',
     'Sunset',
     'Cyberpunk',
-    'Blossom',
-    'Light Blossom',
-    'Red Velvet',
-    'Light Red Velvet',
+    'Krisha',
+    'Light Krisha',
+    'Red Krisha',
+    'Light Red Krisha',
   ];
 
   static void setTheme(String themeName) {
@@ -173,7 +173,7 @@ class AppTheme {
         ];
         themeData = _buildTheme(Brightness.dark);
         break;
-      case 'Blossom':
+      case 'Krisha':
         background = Color(0xFF1A0A14);
         surface = Color(0xFF2A1520);
         surfaceAlt = Color(0xFF3D202E);
@@ -203,7 +203,7 @@ class AppTheme {
         ];
         themeData = _buildTheme(Brightness.dark);
         break;
-      case 'Light Blossom':
+      case 'Light Krisha':
         background = Color(0xFFFFF8FB);
         surface = Color(0xFFFFFFFF);
         surfaceAlt = Color(0xFFFFE4EE);
@@ -221,7 +221,7 @@ class AppTheme {
         elevatedShadow = [BoxShadow(color: Color(0x1AFF69B4), blurRadius: 24, offset: Offset(0, 4))];
         themeData = _buildTheme(Brightness.light);
         break;
-      case 'Red Velvet':
+      case 'Red Krisha':
         background = Color(0xFF1A0505);
         surface = Color(0xFF2A0F0F);
         surfaceAlt = Color(0xFF3D1818);
@@ -239,7 +239,7 @@ class AppTheme {
         elevatedShadow = [BoxShadow(color: Color(0x55000000), blurRadius: 24, offset: Offset(0, 8)), BoxShadow(color: Color(0x33FF3333), blurRadius: 48, offset: Offset(0, 0))];
         themeData = _buildTheme(Brightness.dark);
         break;
-      case 'Light Red Velvet':
+      case 'Light Red Krisha':
         background = Color(0xFFFFF8F8);
         surface = Color(0xFFFFFFFF);
         surfaceAlt = Color(0xFFFFE4E4);
