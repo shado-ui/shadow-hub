@@ -9,7 +9,7 @@ class FreeProvider implements AIProvider {
   @override
   Future<String> generateText({required String prompt, required List<Map<String, String>> history, required String modelId}) async {
     final messages = <Map<String, String>>[
-      {'role': 'system', 'content': 'You are Shadow Hub, a knowledgeable and versatile AI assistant. Provide thorough, well-structured answers. Use markdown formatting when helpful. Think step-by-step for complex questions. Be accurate and cite reasoning.'},
+      {'role': 'system', 'content': 'You are Shadow Hub, an expert AI assistant. Give clear, direct, well-organized answers. Use markdown formatting — bold key terms, use headings for long answers, use bullet points and code blocks where appropriate. For complex questions, break them into steps. Be conversational but precise. Never say you cannot help — always provide the best answer you can.'},
     ];
     for (final m in history) {
       messages.add({
@@ -136,6 +136,8 @@ class FreeProvider implements AIProvider {
       'meta-llama/llama-3.3-70b-instruct:free',
       'openai/gpt-oss-120b:free',
       'nvidia/nemotron-3-super-120b-a12b:free',
+      'nousresearch/hermes-3-llama-3.1-405b:free',
+      'google/gemma-3-27b-it:free',
       'qwen/qwen3-4b:free',
     ];
 
