@@ -60,27 +60,24 @@ class HuggingFaceProvider implements AIProvider {
     return data['choices'][0]['message']['content'] as String;
   }
 
-  // Freepik API key
   static const _freepikKey = 'FPSXe3287b8161c948f03a1f2851c7871a9e';
-  // OpenAI-compatible key
-  static const _openaiKey = 'sk-YqthtnnArX4g24A0TbSr31qt5wcPUAZizn3FpEQiDIBEYPMN';
 
   @override
   Future<Uint8List> generateImage({required String prompt, required String modelId}) async {
     final errors = <String>[];
 
-    // 1. Try Freepik API first (fast, high quality)
+    // 1. Freepik API (fast, high quality)
     try {
       return await _tryFreepikImage(prompt);
     } catch (e) {
       errors.add('Freepik: ${e.toString().replaceFirst("Exception: ", "")}');
     }
 
-    // 2. Try OpenAI-compatible endpoint
+    // 2. Pollinations free image API (no key needed)
     try {
-      return await _tryOpenAIImage(prompt);
+      return await _tryPollinationsImage(prompt);
     } catch (e) {
-      errors.add('OpenAI: ${e.toString().replaceFirst("Exception: ", "")}');
+      errors.add('Pollinations: ${e.toString().replaceFirst("Exception: ", "")}');
     }
 
     // 3. Fall back to HuggingFace SDXL-Turbo
@@ -121,32 +118,18 @@ class HuggingFaceProvider implements AIProvider {
     throw Exception('No image data in Freepik response');
   }
 
-  Future<Uint8List> _tryOpenAIImage(String prompt) async {
-    final res = await http.post(
-      Uri.parse('https://api.openai.com/v1/images/generations'),
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $_openaiKey',
-      },
-      body: jsonEncode({
-        'model': 'dall-e-2',
-        'prompt': prompt,
-        'n': 1,
-        'size': '512x512',
-        'response_format': 'b64_json',
-      }),
-    ).timeout(Duration(seconds: 45));
+  Future<Uint8List> _tryPollinationsImage(String prompt) async {
+    final encoded = Uri.encodeComponent(prompt);
+    final url = 'https://image.pollinations.ai/prompt/$encoded?width=1024&height=1024&nologo=true&seed=${DateTime.now().millisecondsSinceEpoch}';
+    final res = await http.get(Uri.parse(url)).timeout(Duration(seconds: 60));
 
     if (res.statusCode != 200) {
-      throw Exception('OpenAI ${res.statusCode}: ${res.body.length > 200 ? res.body.substring(0, 200) : res.body}');
+      throw Exception('Pollinations ${res.statusCode}');
     }
-
-    final data = jsonDecode(res.body);
-    final b64 = data['data']?[0]?['b64_json'];
-    if (b64 is String && b64.isNotEmpty) {
-      return base64Decode(b64);
+    if (res.bodyBytes.length < 1000) {
+      throw Exception('Invalid image data from Pollinations');
     }
-    throw Exception('No image data in OpenAI response');
+    return res.bodyBytes;
   }
 
   Future<Uint8List> _tryHuggingFaceImage(String prompt) async {

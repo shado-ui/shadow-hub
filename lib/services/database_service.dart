@@ -198,5 +198,45 @@ class DatabaseService {
     final db = await database;
     await db.insert('settings', {'key': key, 'value': value}, conflictAlgorithm: ConflictAlgorithm.replace);
   }
+
+  // --- Backup & Restore ---
+  Future<Map<String, dynamic>> exportAllData() async {
+    final db = await database;
+    final projects = await db.query('projects');
+    final messages = await db.query('messages');
+    final settings = await db.query('settings');
+    return {
+      'version': 2,
+      'exported_at': DateTime.now().toIso8601String(),
+      'projects': projects,
+      'messages': messages,
+      'settings': settings,
+    };
+  }
+
+  Future<int> importAllData(Map<String, dynamic> data) async {
+    final db = await database;
+    int count = 0;
+
+    final projects = data['projects'] as List<dynamic>? ?? [];
+    for (final p in projects) {
+      await db.insert('projects', Map<String, dynamic>.from(p), conflictAlgorithm: ConflictAlgorithm.replace);
+      count++;
+    }
+
+    final messages = data['messages'] as List<dynamic>? ?? [];
+    for (final m in messages) {
+      await db.insert('messages', Map<String, dynamic>.from(m), conflictAlgorithm: ConflictAlgorithm.replace);
+      count++;
+    }
+
+    final settings = data['settings'] as List<dynamic>? ?? [];
+    for (final s in settings) {
+      await db.insert('settings', Map<String, dynamic>.from(s), conflictAlgorithm: ConflictAlgorithm.replace);
+      count++;
+    }
+
+    return count;
+  }
 }
 

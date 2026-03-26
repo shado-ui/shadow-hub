@@ -1,4 +1,9 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:share_plus/share_plus.dart';
 import '../theme/app_theme.dart';
 import '../models/app_state.dart';
 import '../services/database_service.dart';
@@ -45,6 +50,88 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _customHexCtrl.text = hex ?? '';
         _veoCtrl.text = veo ?? '';
       });
+    }
+  }
+
+  Future<void> _createBackup() async {
+    try {
+      final data = await _db.exportAllData();
+      final jsonStr = const JsonEncoder.withIndent('  ').convert(data);
+      final dir = await getApplicationDocumentsDirectory();
+      final timestamp = DateTime.now().toIso8601String().replaceAll(':', '-').split('.').first;
+      final file = File('${dir.path}/shadowhub_backup_$timestamp.json');
+      await file.writeAsString(jsonStr);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Backup created! Sharing...'),
+            backgroundColor: AppTheme.accent,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        );
+      }
+
+      await Share.shareXFiles(
+        [XFile(file.path)],
+        text: 'Shadow Hub Backup',
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Backup failed: ${e.toString().replaceFirst("Exception: ", "")}'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _restoreBackup() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['json'],
+      );
+      if (result == null || result.files.isEmpty || result.files.first.path == null) return;
+
+      final file = File(result.files.first.path!);
+      final jsonStr = await file.readAsString();
+      final data = jsonDecode(jsonStr) as Map<String, dynamic>;
+
+      if (data['version'] == null || data['projects'] == null) {
+        throw Exception('Invalid backup file');
+      }
+
+      final count = await _db.importAllData(data);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Restored $count items successfully!'),
+            backgroundColor: AppTheme.accent,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        );
+        _loadSettings();
+        AppState().refreshProjects();
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Restore failed: ${e.toString().replaceFirst("Exception: ", "")}'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+        );
+      }
     }
   }
 
@@ -203,6 +290,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   'Place a GGUF model on your device and paste the full path here for offline AI.',
                   style: TextStyle(color: AppTheme.textSecondary, fontSize: 12),
                 ),
+              ),
+            ],
+          ),
+          _buildCard(
+            title: 'DATA',
+            icon: Icons.storage_outlined,
+            children: [
+              ListTile(
+                leading: Icon(Icons.backup_outlined, color: AppTheme.accent, size: 22),
+                title: Text('Create Backup', style: TextStyle(color: AppTheme.textPrimary, fontSize: 15)),
+                subtitle: Text('Export all chats, settings & projects', style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
+                trailing: Icon(Icons.chevron_right, color: AppTheme.textSecondary, size: 20),
+                onTap: _createBackup,
+              ),
+              Divider(color: AppTheme.border, height: 1, indent: 16, endIndent: 16),
+              ListTile(
+                leading: Icon(Icons.restore_outlined, color: AppTheme.accent, size: 22),
+                title: Text('Restore Backup', style: TextStyle(color: AppTheme.textPrimary, fontSize: 15)),
+                subtitle: Text('Import from a backup file', style: TextStyle(color: AppTheme.textSecondary, fontSize: 12)),
+                trailing: Icon(Icons.chevron_right, color: AppTheme.textSecondary, size: 20),
+                onTap: _restoreBackup,
               ),
             ],
           ),

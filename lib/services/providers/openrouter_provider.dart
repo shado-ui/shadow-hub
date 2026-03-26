@@ -41,7 +41,7 @@ class OpenRouterProvider implements AIProvider {
         'messages': orContents,
         'temperature': 0.7,
       }),
-    ).timeout(Duration(seconds: 25));
+    ).timeout(Duration(seconds: 40));
 
     if (res.statusCode != 200) {
       String detail = '';
@@ -84,10 +84,9 @@ class OpenRouterProvider implements AIProvider {
 
     // Vision-capable free models in priority order
     final visionModels = [
-      'meta-llama/llama-4-maverick:free',
-      'meta-llama/llama-4-scout:free',
-      'google/gemma-3-12b-it:free',
-      'google/gemma-3-4b-it:free',
+      'nvidia/nemotron-nano-12b-v2-vl:free',
+      'mistralai/mistral-small-3.1-24b-instruct:free',
+      'meta-llama/llama-3.3-70b-instruct:free',
     ];
 
     final dataUrl = 'data:$mimeType;base64,$base64Image';

@@ -395,7 +395,7 @@ class _ChatScreenState extends State<ChatScreen> {
         });
       } else {
         var rawHistory = _messages.where((m) => !m.isLoading).take(_messages.length - 1).toList();
-        var historyMessages = rawHistory.reversed.take(10).toList().reversed.toList();
+        var historyMessages = rawHistory.reversed.take(20).toList().reversed.toList();
         while (historyMessages.isNotEmpty && historyMessages.first.role == MessageRole.assistant) {
           historyMessages.removeAt(0);
         }
@@ -550,35 +550,29 @@ class _ChatScreenState extends State<ChatScreen> {
     // --- Fast (small, quick responses) ---
     'openrouter:openai/gpt-oss-20b:free': 'GPT-OSS 20B Fast (Free)',
     'openrouter:qwen/qwen3-4b:free': 'Qwen3 4B Fast (Free)',
-    'openrouter:arcee-ai/trinity-mini:free': 'Trinity Mini (Free)',
+    'openrouter:arcee-ai/trinity-mini:free': 'Trinity Mini 26B (Free)',
     'openrouter:nvidia/nemotron-nano-9b-v2:free': 'Nemotron Nano 9B (Free)',
-    'openrouter:google/gemma-3-4b-it:free': 'Gemma 3 4B (Free)',
+    'openrouter:nvidia/nemotron-3-nano-30b-a3b:free': 'Nemotron 3 Nano 30B (Free)',
     // --- General Purpose ---
     'openrouter:openrouter/free': 'Auto Router (Free)',
     'openrouter:meta-llama/llama-3.3-70b-instruct:free': 'Llama 3.3 70B (Free)',
-    'openrouter:meta-llama/llama-4-maverick:free': 'Llama 4 Maverick (Free)',
-    'openrouter:meta-llama/llama-4-scout:free': 'Llama 4 Scout (Free)',
     'openrouter:mistralai/mistral-small-3.1-24b-instruct:free': 'Mistral Small 3.1 (Free)',
-    'openrouter:stepfun/step-3.5-flash:free': 'Step 3.5 Flash (Free)',
+    'openrouter:stepfun/step-3.5-flash:free': 'Step 3.5 Flash 196B (Free)',
     'openrouter:minimax/minimax-m2.5:free': 'MiniMax M2.5 (Free)',
     'openrouter:z-ai/glm-4.5-air:free': 'GLM 4.5 Air (Free)',
-    'openrouter:google/gemma-3-12b-it:free': 'Gemma 3 12B (Free)',
-    'openrouter:google/gemma-3-27b-it:free': 'Gemma 3 27B (Free)',
     // --- Powerful (larger, smarter) ---
     'openrouter:openai/gpt-oss-120b:free': 'GPT-OSS 120B (Free)',
-    'openrouter:nvidia/nemotron-3-super-120b-a12b:free': 'Nemotron 120B (Free)',
+    'openrouter:nvidia/nemotron-3-super-120b-a12b:free': 'Nemotron 3 Super 120B (Free)',
     'openrouter:qwen/qwen3-next-80b-a3b-instruct:free': 'Qwen3 Next 80B (Free)',
-    'openrouter:arcee-ai/trinity-large-preview:free': 'Trinity Large (Free)',
+    'openrouter:arcee-ai/trinity-large-preview:free': 'Trinity Large 400B (Free)',
     'openrouter:deepseek/deepseek-r1:free': 'DeepSeek R1 (Free)',
     'openrouter:deepseek/deepseek-chat:free': 'DeepSeek V3 Chat (Free)',
     // --- Coding ---
     'openrouter:qwen/qwen3-coder:free': 'Qwen3 Coder 480B (Free)',
-    'openrouter:qwen/qwen-2.5-coder-7b-instruct:free': 'Qwen 2.5 Coder 7B (Free)',
-    // --- Creative ---
-    'openrouter:cognitivecomputations/dolphin-mistral-24b-venice-edition:free': 'Venice 24B (Free)',
-    // --- Other ---
-    'openrouter:nousresearch/deephermes-3-llama-3-8b-preview:free': 'DeepHermes 3 8B (Free)',
-    'pollinations:openai': 'Pollinations Free',
+    // --- Vision ---
+    'openrouter:nvidia/nemotron-nano-12b-v2-vl:free': 'Nemotron 12B Vision (Free)',
+    // --- Unlimited ---
+    'pollinations:openai': 'Pollinations (Unlimited)',
   };
 
   Map<String, String> get _models {
@@ -609,18 +603,14 @@ class _ChatScreenState extends State<ChatScreen> {
     if (key.contains('offline')) return Icons.download_done;
     if (key.contains('deepseek') && key.contains('r1')) return Icons.psychology;
     if (key.contains('deepseek')) return Icons.explore;
-    if (key.contains('dolphin') || key.contains('venice')) return Icons.water;
-    if (key.contains('deephermes')) return Icons.auto_fix_high;
-    if (key.contains('llama-4')) return Icons.rocket_launch;
     if (key.contains('llama')) return Icons.local_fire_department;
     if (key.contains('mistral')) return Icons.air;
     if (key.contains('step-3.5') || key.contains('stepfun')) return Icons.flash_on;
     if (key.contains('minimax')) return Icons.star;
     if (key.contains('glm')) return Icons.language;
-    if (key.contains('gemma-3-27b')) return Icons.diamond;
-    if (key.contains('gemma')) return Icons.auto_awesome;
     if (key.contains('gpt-oss-20b')) return Icons.bolt;
     if (key.contains('gpt-oss')) return Icons.hub;
+    if (key.contains('nemotron-nano-12b') && key.contains('vl')) return Icons.visibility;
     if (key.contains('nemotron-nano') || key.contains('nemotron-3-nano')) return Icons.speed;
     if (key.contains('nemotron')) return Icons.memory;
     if (key.contains('coder')) return Icons.terminal;
@@ -638,18 +628,14 @@ class _ChatScreenState extends State<ChatScreen> {
     if (key.contains('offline')) return const Color(0xFF6B7280);
     if (key.contains('deepseek') && key.contains('r1')) return const Color(0xFF0EA5E9);
     if (key.contains('deepseek')) return const Color(0xFF0284C7);
-    if (key.contains('dolphin') || key.contains('venice')) return const Color(0xFFE11D48);
-    if (key.contains('deephermes')) return const Color(0xFFA855F7);
-    if (key.contains('llama-4')) return const Color(0xFF2563EB);
     if (key.contains('llama')) return const Color(0xFF3B82F6);
     if (key.contains('mistral')) return const Color(0xFFF97316);
     if (key.contains('step-3.5') || key.contains('stepfun')) return const Color(0xFF00C9FF);
     if (key.contains('minimax')) return const Color(0xFFFF6B35);
     if (key.contains('glm')) return const Color(0xFF00B4D8);
-    if (key.contains('gemma-3-27b')) return const Color(0xFF4285F4);
-    if (key.contains('gemma')) return const Color(0xFF34A853);
     if (key.contains('gpt-oss-120b')) return const Color(0xFF10B981);
     if (key.contains('gpt-oss')) return const Color(0xFF059669);
+    if (key.contains('nemotron-nano-12b') && key.contains('vl')) return const Color(0xFF00E676);
     if (key.contains('nemotron-nano') || key.contains('nemotron-3-nano')) return const Color(0xFF9ACD32);
     if (key.contains('nemotron')) return const Color(0xFF76B900);
     if (key.contains('coder')) return const Color(0xFFEC4899);

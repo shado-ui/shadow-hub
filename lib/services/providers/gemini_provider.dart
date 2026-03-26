@@ -42,7 +42,7 @@ class GeminiProvider implements AIProvider {
       Uri.parse(url),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'contents': contents}),
-    ).timeout(Duration(seconds: 20));
+    ).timeout(Duration(seconds: 45));
 
     if (res.statusCode != 200) {
       String detail = '';
