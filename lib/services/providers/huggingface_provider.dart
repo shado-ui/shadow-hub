@@ -6,23 +6,17 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'ai_provider.dart';
 
 class HuggingFaceProvider implements AIProvider {
-  static const _defaultToken = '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';
-  static const _expiredTokens = ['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'];
-
   Future<String> _getToken() async {
     var dbKey = await DatabaseService().getSetting('hf_key');
     var envKey = dotenv.isInitialized ? dotenv.env['HF_API_KEY'] : null;
     
-    // Use DB key only if it's a valid NEW token (not the old expired one)
-    if (dbKey != null && dbKey.trim().startsWith('hf_') && dbKey.trim().length > 10
-        && !_expiredTokens.contains(dbKey.trim()) && dbKey.trim() != _defaultToken) {
+    if (dbKey != null && dbKey.trim().startsWith('hf_') && dbKey.trim().length > 10) {
       return dbKey.trim();
     }
-    if (envKey != null && envKey.trim().startsWith('hf_') && envKey.trim().length > 10
-        && !_expiredTokens.contains(envKey.trim())) {
+    if (envKey != null && envKey.trim().startsWith('hf_') && envKey.trim().length > 10) {
       return envKey.trim();
     }
-    return _defaultToken;
+    throw Exception('HuggingFace token missing. Add it in Settings or .env file.');
   }
 
   @override
@@ -60,7 +54,11 @@ class HuggingFaceProvider implements AIProvider {
     return data['choices'][0]['message']['content'] as String;
   }
 
-  static const _freepikKey = 'FPSXe3287b8161c948f03a1f2851c7871a9e';
+  String get _freepikKey {
+    final key = dotenv.isInitialized ? dotenv.env['FREEPIK_API_KEY'] : null;
+    if (key != null && key.trim().isNotEmpty) return key.trim();
+    throw Exception('Freepik API key missing. Add FREEPIK_API_KEY to your .env file.');
+  }
 
   @override
   Future<Uint8List> generateImage({required String prompt, required String modelId}) async {

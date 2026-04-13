@@ -13,14 +13,14 @@ class GeminiProvider implements AIProvider {
     var dbKey = await DatabaseService().getSetting('api_key');
     var envKey = dotenv.isInitialized ? dotenv.env['GEMINI_API_KEY'] : null;
     
-    String apiKey = 'AIzaSyAUvUBUMtW400qhndInY4f9xgiK7zJgWnU';
+    String? apiKey;
     if (dbKey != null && dbKey.trim().isNotEmpty && dbKey.trim() != 'YOUR_GEMINI_API_KEY') {
       apiKey = dbKey.trim();
     } else if (envKey != null && envKey.trim().isNotEmpty && envKey.trim() != 'YOUR_GEMINI_API_KEY') {
       apiKey = envKey.trim();
     }
 
-    if (apiKey.isEmpty) throw Exception('Gemini API key missing in Settings');
+    if (apiKey == null || apiKey.isEmpty) throw Exception('Gemini API key missing. Please add it in Settings or .env file.');
 
     String target = modelId == 'auto' ? 'gemini-2.0-flash' : modelId;
     if (target == 'gemini-1.5-flash') target = 'gemini-2.0-flash';

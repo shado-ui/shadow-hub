@@ -17,13 +17,13 @@ class OpenRouterProvider implements AIProvider {
     var dbKey = await DatabaseService().getSetting('openrouter_key');
     var envKey = dotenv.isInitialized ? dotenv.env['OPENROUTER_API_KEY'] : null;
     
-    String orKey = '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';
+    String? orKey;
     if (dbKey != null && dbKey.trim().isNotEmpty) {
       orKey = dbKey.trim();
     } else if (envKey != null && envKey.trim().isNotEmpty) {
       orKey = envKey.trim();
     }
-    if (orKey.isEmpty) throw Exception('OpenRouter API key missing. Please add it in Settings.');
+    if (orKey == null || orKey.isEmpty) throw Exception('OpenRouter API key missing. Please add it in Settings or .env file.');
 
     final orContents = <Map<String, String>>[
       {'role': 'system', 'content': 'You are Shadow Hub, an expert AI assistant. Give clear, direct, well-organized answers. Use markdown formatting — bold key terms, use headings for long answers, use bullet points and code blocks where appropriate. For complex questions, break them into steps. Be conversational but precise. Never say you cannot help — always provide the best answer you can.'},
@@ -78,12 +78,13 @@ class OpenRouterProvider implements AIProvider {
     var dbKey = await DatabaseService().getSetting('openrouter_key');
     var envKey = dotenv.isInitialized ? dotenv.env['OPENROUTER_API_KEY'] : null;
     
-    String orKey = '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';
+    String? orKey;
     if (dbKey != null && dbKey.trim().isNotEmpty) {
       orKey = dbKey.trim();
     } else if (envKey != null && envKey.trim().isNotEmpty) {
       orKey = envKey.trim();
     }
+    if (orKey == null || orKey.isEmpty) throw Exception('OpenRouter API key missing. Please add it in Settings or .env file.');
 
     // Vision-capable free models in priority order
     final visionModels = [

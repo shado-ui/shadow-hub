@@ -179,12 +179,13 @@ class FreeProvider implements AIProvider {
     var dbKey = await DatabaseService().getSetting('openrouter_key');
     var envKey = dotenv.isInitialized ? dotenv.env['OPENROUTER_API_KEY'] : null;
 
-    String orKey = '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';
+    String? orKey;
     if (dbKey != null && dbKey.trim().isNotEmpty) {
       orKey = dbKey.trim();
     } else if (envKey != null && envKey.trim().isNotEmpty) {
       orKey = envKey.trim();
     }
+    if (orKey == null || orKey.isEmpty) throw Exception('OpenRouter API key missing. Please add it in Settings or .env file.');
     return orKey;
   }
 
